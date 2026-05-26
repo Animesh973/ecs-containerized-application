@@ -96,7 +96,7 @@ const Settings = () => {
 
                 {/* PROFILE CARD */}
                 <Card className="border-0 mb-5 glass-3d animate-3d-appear stagger-2" style={{ borderRadius: '28px' }}>
-                    <Card.Body className="p-4 p-md-5">
+                    <Card.Body className="p-3 p-md-5">
                         <h5 className="fw-bold mb-4 text-primary d-flex align-items-center">
                             <div className="bg-primary bg-opacity-10 rounded-4 me-3 d-flex align-items-center justify-content-center" style={{ width: '42px', height: '42px' }}>
                                 <FaUser size={20} />
@@ -147,8 +147,8 @@ const Settings = () => {
                     <div className="p-3 bg-danger text-white fw-bold d-flex align-items-center uppercase ls-2 small">
                         <FaExclamationTriangle className="me-2" /> Termination Protocol
                     </div>
-                    <Card.Body className="p-4 p-md-5">
-                        <div className="d-flex justify-content-between align-items-center flex-wrap gap-4">
+                    <Card.Body className="p-3 p-md-5">
+                        <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center flex-wrap gap-4">
                             <div>
                                 <h5 className="fw-bold text-danger mb-2">Purge Account</h5>
                                 <p className="text-dark mb-0 small fw-medium" style={{ maxWidth: '480px', opacity: 0.8 }}>

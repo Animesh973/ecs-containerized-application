@@ -241,7 +241,7 @@ const ContractDetails = () => {
                 </Navbar>
 
                 {/* --- 2. HEADER ACTIONS --- */}
-                <div className="d-flex flex-column flex-md-row justify-content-between align-items-center mb-4 gap-3 animate-3d-appear stagger-2">
+                <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 gap-3 animate-3d-appear stagger-2">
                     <div className="d-flex align-items-center gap-3">
                         <div className="glass-3d p-3 rounded-4 text-primary d-flex align-items-center justify-content-center">
                             <FaFileAlt size={24} />
@@ -265,7 +265,7 @@ const ContractDetails = () => {
 
                 {/* --- 3. SUMMARY CARD --- */}
                 <Card className="border-0 mb-4 glass-3d animate-3d-appear stagger-2" style={{ borderRadius: '28px' }}>
-                    <Card.Body className="p-4">
+                    <Card.Body className="p-3 p-md-4">
                         <Row className="align-items-center g-4">
                             <Col xs={12} md={8}>
                                 <div className="d-flex align-items-center mb-3">
@@ -394,7 +394,7 @@ const ContractDetails = () => {
 
                     {/* --- RIGHT COLUMN: RAW CONTENT --- */}
                     <Col xs={12} lg={5}>
-                        <Card className="border-0 h-100 glass-3d overflow-hidden" style={{ borderRadius: '24px', minHeight: '600px' }}>
+                        <Card className="border-0 h-100 glass-3d overflow-hidden" style={{ borderRadius: '24px', minHeight: '400px' }}>
                             <Card.Header className="bg-transparent border-bottom border-secondary border-opacity-10 py-3 px-4 fw-bold text-primary d-flex align-items-center">
                                 <div className="glass-3d-inset p-2 rounded-3 me-3 text-primary">
                                     <FaFileAlt />

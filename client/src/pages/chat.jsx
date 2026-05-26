@@ -230,7 +230,7 @@ const Chat = () => {
                                         <div
                                             className={`p-3 px-3 px-md-4 shadow-sm chat-bubble-hover ${isUser ? 'text-white' : 'text-dark'}`}
                                              style={{
-                                                 maxWidth: '85%',
+                                                 maxWidth: '90%',
                                                  borderRadius: isUser ? '20px 20px 4px 20px' : '20px 20px 20px 4px',
                                                  background: isUser ? 'var(--gradient-accent)' : 'var(--glass-surface)',
                                                  border: isUser ? 'none' : '1px solid var(--glass-border)',
@@ -276,7 +276,7 @@ const Chat = () => {
                         </div>
 
                         {/* --- 3. INPUT AREA --- */}
-                        <div className="p-4 bg-transparent border-top border-secondary border-opacity-10">
+                        <div className="p-3 p-md-4 bg-transparent border-top border-secondary border-opacity-10">
                             <Form onSubmit={sendMessage}>
                                 <div className="position-relative glass-3d-inset rounded-pill p-1 d-flex align-items-center bg-white bg-opacity-50">
                                     <Form.Control

@@ -137,9 +137,9 @@ const Login = () => {
             <div className="background-blob modern-blob blob-indigo blob-lg blob-top-left" style={{ opacity: 0.3 }}></div>
             <div className="background-blob modern-blob blob-cyan blob-md blob-bottom-right" style={{ opacity: 0.2 }}></div>
 
-            <Container className="app-page-content animate-entrance" style={{ maxWidth: '420px' }}>
+            <Container className="app-page-content animate-entrance" style={{ maxWidth: '420px', padding: '0 16px' }}>
                 <Card className="border-0 glass-3d-deep shadow-2xl" style={{ borderRadius: '28px', background: 'rgba(255, 255, 255, 0.7)' }}>
-                    <Card.Body className="p-3 p-md-4">
+                    <Card.Body className="p-4">
                         <div className="d-flex justify-content-between align-items-center mb-3">
                             <Button variant="link" onClick={() => navigate('/')} className="nav-link-modern p-0 small d-flex align-items-center">
                                 <FaArrowLeft className="me-1" /> Back
