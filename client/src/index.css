@@ -121,13 +121,16 @@ html {
   scrollbar-color: #007bff transparent;
   scroll-behavior: smooth;
   height: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   height: 100%;
-  overflow: visible;
+  overflow-x: hidden;
+  overflow-y: visible;
   color: var(--text-primary);
   background-color: var(--bg-base);
   background-image:
@@ -825,7 +828,7 @@ body.is-scrolling .navbar {
   }
 
   .home-hero-offset {
-    margin-top: 138px;
+    margin-top: 100px;
   }
 
   h1.display-3 {
@@ -841,7 +844,7 @@ body.is-scrolling .navbar {
   }
 
   .card-body {
-    padding: 1.2rem !important;
+    padding: 1rem !important;
   }
 
   .mobile-full-btn {
@@ -872,8 +875,18 @@ body.is-scrolling .navbar {
   }
 
   .container {
-    padding-left: 18px !important;
-    padding-right: 18px !important;
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+
+  /* Prevent horizontal overflow on all elements */
+  img, video, iframe, table {
+    max-width: 100%;
+  }
+
+  /* Fix glass 3D perspective transforms on mobile */
+  .glass-3d {
+    transform: none !important;
   }
 }
 
@@ -891,6 +904,11 @@ body.is-scrolling .navbar {
     width: 0;
     height: 0;
     display: none;
+  }
+
+  /* Prevent tap highlight on interactive elements */
+  button, a, [role="button"] {
+    -webkit-tap-highlight-color: transparent;
   }
 }
 

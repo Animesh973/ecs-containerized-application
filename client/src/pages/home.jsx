@@ -269,7 +269,7 @@ const Home = () => {
                         ].map((stat, idx) => (
                             <Col xl={3} lg={6} md={6} key={idx}>
                                 <RevealSection delay={`reveal-delay-${idx + 1}`} className="h-100">
-                                    <div className="stat-card-premium p-5 rounded-5 text-center animate-glow-breath h-100 d-flex flex-column justify-content-center" style={{ animationDelay: `${idx * 0.5}s`, background: 'rgba(255,255,255,0.6)' }}>
+                                    <div className="stat-card-premium p-4 p-md-5 rounded-5 text-center animate-glow-breath h-100 d-flex flex-column justify-content-center" style={{ animationDelay: `${idx * 0.5}s`, background: 'rgba(255,255,255,0.6)' }}>
                                         <div className="animate-float-slow mb-4 text-primary" style={{ animationDelay: `${idx * 0.3}s`, fontSize: '3rem' }}>
                                             {stat.icon}
                                         </div>
@@ -293,13 +293,13 @@ const Home = () => {
                         <Row className="align-items-center g-5">
                             <Col lg={6} className="order-2 order-lg-1">
                                 <RevealSection>
-                                    <div className="glass-3d p-4 rounded-5 shadow-lg" style={{ transform: 'perspective(1000px) rotateY(10deg)' }}>
-                                        <div className="glass-3d-inset p-5 rounded-5" style={{ background: 'rgba(255,255,255,0.2)' }}>
+                                    <div className="glass-3d p-4 rounded-5 shadow-lg" style={{ transform: 'perspective(1000px) rotateY(5deg)' }}>
+                                        <div className="glass-3d-inset p-4 p-md-5 rounded-5" style={{ background: 'rgba(255,255,255,0.2)' }}>
                                             <h2 className="display-5 fw-bold mb-4 text-dark">Neural Clause Extraction</h2>
                                             <p className="lead text-secondary mb-4" style={{ lineHeight: '1.8' }}>
                                                 Our engine utilizes Tesseract-OCR fused with deep-learning transformers to "read" your contracts with semantic understanding.
                                             </p>
-                                            <div className="d-flex gap-3">
+                                            <div className="d-flex flex-wrap gap-3">
                                                 <Badge className="text-white p-2 px-4 rounded-pill glass-3d border-0 fw-bold shadow-sm" style={{ background: 'rgba(99, 102, 241, 0.85)' }}>99.2% Accuracy</Badge>
                                                 <Badge className="text-white p-2 px-4 rounded-pill glass-3d border-0 fw-bold shadow-sm" style={{ background: 'rgba(6, 182, 212, 0.85)' }}>LLM-Powered</Badge>
                                             </div>
@@ -309,8 +309,8 @@ const Home = () => {
                             </Col>
                             <Col lg={6} className="order-1 order-lg-2 text-center">
                                 <RevealSection className="animate-float-3d">
-                                    <div className="p-5 glass-3d-deep rounded-circle d-inline-block shadow-2xl mb-4" style={{ width: '280px', height: '280px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                        <FaBrain size={120} style={{ fill: 'url(#grad-cool)', color: 'var(--primary-color)' }} />
+                                    <div className="p-5 glass-3d-deep rounded-circle d-inline-flex align-items-center justify-content-center shadow-2xl mb-4" style={{ width: '200px', height: '200px' }}>
+                                        <FaBrain size={80} style={{ fill: 'url(#grad-cool)', color: 'var(--primary-color)' }} />
                                     </div>
                                     <div className="mt-2">
                                         <span className="fw-bold text-primary ls-1 small d-block">NEURAL ENGINE ACTIVE</span>
@@ -329,8 +329,8 @@ const Home = () => {
                         <Row className="align-items-center g-5">
                             <Col lg={6} className="text-center">
                                 <RevealSection className="animate-float-3d">
-                                    <div className="glass-3d p-5 rounded-4 d-inline-block shadow-lg" style={{ transform: 'perspective(1000px) rotateX(15deg) rotateY(-10deg)', background: 'var(--gradient-cool)' }}>
-                                        <FaLock size={100} className="text-white mb-4 shadow-sm" />
+                                    <div className="glass-3d p-4 p-md-5 rounded-4 d-inline-block shadow-lg" style={{ background: 'var(--gradient-cool)' }}>
+                                        <FaLock size={80} className="text-white mb-4 shadow-sm" />
                                         <div className="glass-3d-inset p-3 rounded-4 text-start" style={{ background: 'rgba(255,255,255,0.2)', border: 'none' }}>
                                             <div className="d-flex align-items-center gap-2 mb-2">
                                                 <div className="bg-white rounded-circle" style={{ width: '10px', height: '10px' }}></div>

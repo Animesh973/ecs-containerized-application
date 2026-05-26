@@ -310,7 +310,7 @@ const Dashboard = () => {
             <Container className="app-page-content pt-3 pt-md-4">
 
                 {/* --- 1. FLOATING NAVBAR --- */}
-                <Navbar className="px-4 py-2 mb-5 nav-glass rounded-pill animate-3d-appear stagger-1" style={{ position: 'relative', zIndex: 10 }}>
+                <Navbar className="px-3 px-md-4 py-2 mb-3 mb-md-5 nav-glass rounded-pill animate-3d-appear stagger-1" style={{ position: 'relative', zIndex: 10 }}>
                     <Container fluid className="d-flex justify-content-between align-items-center p-0">
                         <div
                             className="d-flex align-items-center gap-2"
@@ -472,7 +472,7 @@ const Dashboard = () => {
                                             variant="primary"
                                             onClick={handleUpload}
                                             disabled={uploading || !selectedFile}
-                                            className="btn-primary glass-3d rounded-pill px-5 fw-bold"
+                                            className="btn-primary glass-3d rounded-pill px-5 fw-bold w-100 w-md-auto"
                                         >
                                             {uploading ? <><Spinner animation="border" size="sm" className="me-2" /> {analysisProgress}%</> : "Run Audit"}
                                         </Button>
@@ -512,7 +512,7 @@ const Dashboard = () => {
 
                     <InputGroup
                         className="glass-3d-inset rounded-pill overflow-hidden border-0 mobile-full-width"
-                        style={{ width: '320px' }}
+                        style={{ width: '320px', maxWidth: '100%' }}
                     >
                         <InputGroup.Text className="bg-transparent border-0 ps-3 text-muted"><FaSearch /></InputGroup.Text>
                         <Form.Control

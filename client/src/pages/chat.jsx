@@ -127,7 +127,7 @@ const Chat = () => {
     };
 
     return (
-        <div className="d-flex flex-column app-theme-page" style={{ minHeight: '100dvh', overflow: 'hidden' }}>
+        <div className="d-flex flex-column app-theme-page" style={{ height: '100dvh', overflow: 'hidden' }}>
 
             {/* Background Blobs */}
             <div className="background-blob modern-blob blob-indigo blob-lg blob-top-left"></div>
