@@ -74,21 +74,41 @@ const PrivateRoute = ({ children }) => {
         : <Navigate to="/login" replace state={{ from: location }} />;
 };
 
-function ScrollOptimizer() {
+function SmoothScrollManager() {
     useEffect(() => {
-        let timer;
-        const handleScroll = () => {
-            if (!document.body.classList.contains('is-scrolling')) {
-                document.body.classList.add('is-scrolling');
+        let rafId = null;
+        let scrollTimeout = null;
+        let isScrolling = false;
+
+        const onScroll = () => {
+            // Set scrolling state immediately (RAF-synced)
+            if (!isScrolling) {
+                isScrolling = true;
+                if (rafId) cancelAnimationFrame(rafId);
+                rafId = requestAnimationFrame(() => {
+                    document.body.classList.add('is-scrolling');
+                });
             }
-            clearTimeout(timer);
-            timer = setTimeout(() => {
-                document.body.classList.remove('is-scrolling');
-            }, 150);
+
+            // Clear the previous timeout and set a new one
+            clearTimeout(scrollTimeout);
+            scrollTimeout = setTimeout(() => {
+                isScrolling = false;
+                if (rafId) cancelAnimationFrame(rafId);
+                rafId = requestAnimationFrame(() => {
+                    document.body.classList.remove('is-scrolling');
+                });
+            }, 200);
         };
 
-        window.addEventListener('scroll', handleScroll, { passive: true });
-        return () => window.removeEventListener('scroll', handleScroll);
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        return () => {
+            window.removeEventListener('scroll', onScroll);
+            clearTimeout(scrollTimeout);
+            if (rafId) cancelAnimationFrame(rafId);
+            document.body.classList.remove('is-scrolling');
+        };
     }, []);
     return null;
 }
@@ -96,7 +116,7 @@ function ScrollOptimizer() {
 function App() {
   return (
     <Router>
-      <ScrollOptimizer />
+      <SmoothScrollManager />
       <ToastContainer position="top-center" autoClose={3000} />
       <AutoLogout />
       <Routes>

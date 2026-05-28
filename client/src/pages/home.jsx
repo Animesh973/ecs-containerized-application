@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Container, Navbar, Button, Row, Col, Card, Badge, ProgressBar } from 'react-bootstrap';
 import api from '../api/axiosConfig';
 import { cacheUser, clearCachedUser, getCachedUser } from '../utils/authUserCache';
+import { smoothScrollTo } from '../utils/smoothScroll';
 import {
     FaShieldAlt,
     FaArrowRight,
@@ -34,7 +35,7 @@ const useScrollReveal = () => {
                     observer.unobserve(entry.target);
                 }
             });
-        }, { threshold: 0.1 });
+        }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
         
         const current = domRef.current;
         if (current) observer.observe(current);
@@ -156,7 +157,7 @@ const Home = () => {
                                 <Button size="lg" className="nav-btn-modern px-5 py-3" onClick={() => navigate(isLoggedIn ? '/dashboard' : '/register')}>
                                     Analyze Now <FaArrowRight className="ms-2" />
                                 </Button>
-                                <Button size="lg" variant="white" className="nav-link-modern px-4 py-3 border rounded-pill shadow-sm" onClick={() => document.getElementById('how-it-works').scrollIntoView()}>
+                                <Button size="lg" variant="white" className="nav-link-modern px-4 py-3 border rounded-pill shadow-sm" onClick={() => { const el = document.getElementById('how-it-works'); if (el) smoothScrollTo(el, { duration: 900, offset: 80 }); }}>
                                     How It Works
                                 </Button>
                             </div>

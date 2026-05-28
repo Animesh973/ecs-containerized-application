@@ -119,10 +119,10 @@ html {
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #007bff transparent;
-  scroll-behavior: smooth;
   height: 100%;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  -webkit-overflow-scrolling: touch;
 }
 
 body {
@@ -133,15 +133,25 @@ body {
   overflow-y: visible;
   color: var(--text-primary);
   background-color: var(--bg-base);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Fixed background via pseudo-element — GPU composited, no scroll repaint */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-image:
     linear-gradient(180deg, #f8fbff 0%, #eef4ff 48%, #e7efff 100%),
     radial-gradient(circle at 12% 12%, rgba(91, 103, 245, 0.16), transparent 44%),
     radial-gradient(circle at 88% 8%, rgba(11, 140, 255, 0.14), transparent 36%);
   background-size: cover, cover, cover;
   background-position: center center, left top, right top;
-  background-attachment: fixed;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 #root {
@@ -166,13 +176,8 @@ body {
   min-height: 100%;
   width: 100%;
   overflow: visible;
-  background-image:
-    linear-gradient(160deg, rgba(255, 255, 255, 0.82) 0%, rgba(241, 247, 255, 0.9) 55%, rgba(231, 239, 255, 0.95) 100%),
-    radial-gradient(circle at 8% 18%, rgba(91, 103, 245, 0.14), transparent 36%),
-    radial-gradient(circle at 88% 10%, rgba(11, 140, 255, 0.13), transparent 32%);
-  background-size: cover, cover, cover;
-  background-position: center center, left top, right top;
-  background-attachment: fixed;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 .app-theme-page::before,
@@ -214,7 +219,6 @@ body {
   filter: blur(1px);
   animation: auroraFloat 14s ease-in-out infinite;
   transform: translateZ(0);
-  will-change: transform, opacity;
 }
 
 .blob-indigo {
@@ -273,11 +277,15 @@ body {
   border-radius: 20px;
   background: var(--glass-surface);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   overflow: hidden;
-  transition: transform 0.28s ease, box-shadow 0.28s ease, border-color 0.28s ease;
+  transition: transform 0.28s ease, box-shadow 0.28s ease, border-color 0.28s ease,
+    backdrop-filter 0.3s ease, -webkit-backdrop-filter 0.3s ease;
   transform: translateZ(0);
+}
+
+.card:hover {
   will-change: transform;
 }
 
@@ -327,7 +335,7 @@ body {
   -webkit-backdrop-filter: blur(8px);
   box-shadow: var(--shadow-sm);
   transform: translateZ(0);
-  will-change: transform;
+  transition: backdrop-filter 0.3s ease, -webkit-backdrop-filter 0.3s ease;
 }
 
 .btn {
@@ -638,10 +646,22 @@ body.is-scrolling .modern-blob {
   opacity: 0.45;
 }
 
-body.is-scrolling .card,
+/* Reduce (not remove) blur during scroll — prevents harsh visual flash */
+body.is-scrolling .card {
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
 body.is-scrolling .navbar {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+/* Pause all infinite animations during scroll for GPU relief */
+body.is-scrolling .animate-glow-breath,
+body.is-scrolling .animate-float-slow,
+body.is-scrolling .animate-float-3d {
+  animation-play-state: paused;
 }
 
 .hover-lift {
@@ -933,8 +953,8 @@ body.is-scrolling .navbar {
 /* 3D Neumorphic Glass Utilities */
 .glass-3d {
   background: var(--glass-soft);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid var(--glass-border-light);
   border-top-color: var(--glass-border-light);
   border-left-color: var(--glass-border-light);
@@ -1131,7 +1151,6 @@ body.is-scrolling .navbar {
   opacity: 0;
   transform: translateY(30px);
   transition: opacity 0.8s ease-out, transform 0.8s ease-out;
-  will-change: transform, opacity;
 }
 
 .reveal-on-scroll.visible {
