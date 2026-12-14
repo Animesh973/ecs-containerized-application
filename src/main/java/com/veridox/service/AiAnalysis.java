@@ -3,6 +3,7 @@ package com.veridox.service;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
@@ -10,10 +11,17 @@ import org.springframework.stereotype.Service;
 public class AiAnalysis {
 
     private final ChatClient chatClient;
+    private final String analysisModel;
+    private final String chatModel;
 
     @Autowired
-    public AiAnalysis(ChatClient.Builder chatClientBuilder) {
+    public AiAnalysis(
+            ChatClient.Builder chatClientBuilder,
+            @Value("${GROQ_ANALYSIS_MODEL:llama-3.1-8b-instant}") String analysisModel,
+            @Value("${GROQ_CHAT_MODEL:${OPENAI_CHAT_MODEL:llama-3.3-70b-versatile}}") String chatModel) {
         this.chatClient = chatClientBuilder.build();
+        this.analysisModel = analysisModel;
+        this.chatModel = chatModel;
     }
 
     @Cacheable(value = "contractAnalysis", key = "#contractText.hashCode()+ #jurisdiction + #contractType")
@@ -68,7 +76,7 @@ public class AiAnalysis {
                 DOCUMENT TEXT:
                 """.formatted(jurisdiction.toUpperCase(), contractType.toUpperCase()) + safeText;
         OpenAiChatOptions options = OpenAiChatOptions.builder()
-                .model("llama-3.1-8b-instant")
+                .model(analysisModel)
                 .temperature(0.4)
                 .build();
         // Call the AI model
@@ -125,7 +133,7 @@ public class AiAnalysis {
         }
 
         OpenAiChatOptions options = OpenAiChatOptions.builder()
-                .model("llama-3.3-70b-versatile")
+                .model(chatModel)
                 .temperature(0.5)
                 .build();
 

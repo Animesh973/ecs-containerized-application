@@ -5,25 +5,30 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        required: true
+        type: choice
+        options:
+          - dev
+          - prod
+        default: dev
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
-  group: veridox-production
+  group: veridox-${{ github.event.inputs.environment || 'dev' }}
   cancel-in-progress: false
 
 env:
-  AWS_REGION: ${{ vars.AWS_REGION }}
-  ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
-  ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
-  ECS_SERVICE: ${{ vars.ECS_SERVICE }}
-  ECS_TASK_DEFINITION: ${{ vars.ECS_TASK_DEFINITION }}
-  CONTAINER_NAME: ${{ vars.CONTAINER_NAME }}
+  AWS_REGION: ap-southeast-2
+  DEPLOY_ENVIRONMENT: ${{ github.event.inputs.environment || 'dev' }}
 
 jobs:
   deploy:
+    environment: ${{ github.event.inputs.environment || 'dev' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -33,8 +38,87 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
+
+      - name: Load Dev deployment configuration from SSM
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'dev')
+        run: |
+          set -euo pipefail
+
+          parameter_path="/veridox/dev/deployment"
+
+          parameters="$(
+            aws ssm get-parameters-by-path \
+              --path "$parameter_path" \
+              --recursive \
+              --with-decryption \
+              --max-results 10 \
+              --query 'Parameters[].{Name:Name,Value:Value}' \
+              --output json
+          )"
+
+          load_parameter() {
+            local environment_name="$1"
+            local parameter_name="$2"
+            local value
+
+            value="$(
+              jq -er \
+                --arg name "$parameter_path/$parameter_name" \
+                '.[] | select(.Name == $name) | .Value' \
+                <<< "$parameters"
+            )"
+
+            echo "::add-mask::$value"
+            echo "$environment_name=$value" >> "$GITHUB_ENV"
+          }
+
+          load_parameter "ECR_REPOSITORY" "ecr-repository"
+          load_parameter "ECS_CLUSTER" "ecs-cluster"
+          load_parameter "ECS_SERVICE" "ecs-service"
+          load_parameter "ECS_TASK_DEFINITION" "ecs-task-definition"
+          load_parameter "CONTAINER_NAME" "container-name"
+
+      - name: Load Prod deployment configuration from SSM
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'prod'
+        run: |
+          set -euo pipefail
+
+          parameter_path="/veridox/prod/deployment"
+
+          parameters="$(
+            aws ssm get-parameters-by-path \
+              --path "$parameter_path" \
+              --recursive \
+              --with-decryption \
+              --max-results 10 \
+              --query 'Parameters[].{Name:Name,Value:Value}' \
+              --output json
+          )"
+
+          load_parameter() {
+            local environment_name="$1"
+            local parameter_name="$2"
+            local value
+
+            value="$(
+              jq -er \
+                --arg name "$parameter_path/$parameter_name" \
+                '.[] | select(.Name == $name) | .Value' \
+                <<< "$parameters"
+            )"
+
+            echo "::add-mask::$value"
+            echo "$environment_name=$value" >> "$GITHUB_ENV"
+          }
+
+          load_parameter "ECR_REPOSITORY" "ecr-repository"
+          load_parameter "ECS_CLUSTER" "ecs-cluster"
+          load_parameter "ECS_SERVICE" "ecs-service"
+          load_parameter "ECS_TASK_DEFINITION" "ecs-task-definition"
+          load_parameter "CONTAINER_NAME" "container-name"
 
       - name: Log in to Amazon ECR
         id: login-ecr
@@ -70,18 +154,39 @@ jobs:
           )' task-definition.json > task-definition.cleaned.json
           mv task-definition.cleaned.json task-definition.json
 
-      - name: Update container image in task definition
-        id: render-task-definition
+      - name: Render Dev task definition
+        id: render-dev-task-definition
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'dev')
         uses: aws-actions/amazon-ecs-render-task-definition@v1
         with:
           task-definition: task-definition.json
           container-name: ${{ env.CONTAINER_NAME }}
           image: ${{ steps.build-image.outputs.image }}
 
-      - name: Deploy ECS task definition
+      - name: Render Prod task definition
+        id: render-prod-task-definition
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'prod'
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-definition.json
+          container-name: ${{ env.CONTAINER_NAME }}
+          image: ${{ steps.build-image.outputs.image }}
+
+      - name: Deploy Dev ECS task definition
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'dev')
         uses: aws-actions/amazon-ecs-deploy-task-definition@v2
         with:
-          task-definition: ${{ steps.render-task-definition.outputs.task-definition }}
+          task-definition: ${{ steps.render-dev-task-definition.outputs.task-definition }}
+          service: ${{ env.ECS_SERVICE }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          wait-for-service-stability: true
+
+
+      - name: Deploy Prod ECS task definition
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'prod'
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render-prod-task-definition.outputs.task-definition }}
           service: ${{ env.ECS_SERVICE }}
           cluster: ${{ env.ECS_CLUSTER }}
           wait-for-service-stability: true

@@ -35,6 +35,7 @@ build/
 .idea/
 out/
 application.properties
+!src/main/resources/application.properties
 TODO.md
 TODO_FIXES.md
 docker-compose.yml

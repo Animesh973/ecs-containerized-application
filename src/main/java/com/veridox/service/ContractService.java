@@ -47,6 +47,9 @@ public class ContractService {
     @Autowired
     private RateLimitingService rateLimitingService;
 
+    @Autowired
+    private PdfStorageService pdfStorageService;
+
     // 1. FAST METHOD: Starts the process & returns immediately
     public Contract initiateContractAnalysis(MultipartFile file, String username, String jurisdiction, String contractType) throws IOException {
         long fileSize = file.getSize();
@@ -94,6 +97,7 @@ public class ContractService {
         Contract savedContract = initiateContractAnalysis(file, username, jurisdiction, contractType);
 
         try {
+            pdfStorageService.store(savedContract.getId(), fileBytes);
             processAsync(savedContract.getId(), fileBytes);
         } catch (Exception ex) {
             cleanupFailedContract(savedContract.getId());
@@ -101,6 +105,12 @@ public class ContractService {
         }
 
         return savedContract;
+    }
+
+    public byte[] getStoredPdf(String contractId, String requestingUser) throws IOException {
+        Contract contract = getContractById(contractId, requestingUser)
+                .orElseThrow(() -> new ResourceNotFound("Contract not found or access denied"));
+        return pdfStorageService.load(contract.getId());
     }
 
     // 2. SLOW METHOD: Runs in background

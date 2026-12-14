@@ -50,6 +50,20 @@ public class AnalyzerController {
                 .contentType(MediaType.APPLICATION_PDF)
                 .body(pdfBytes);
     }
+
+    @GetMapping("/{id}/download-pdf")
+    public ResponseEntity<byte[]> downloadPdf(@PathVariable String id, Principal principal) throws IOException {
+        Contract contract = contractService.getContractById(id, principal.getName())
+                .orElseThrow(() -> new ContractNotFoundException("Contract not found or access denied"));
+        byte[] pdfBytes = contractService.getStoredPdf(contract.getId(), principal.getName());
+        String safeFilename = contract.getFilename().replaceAll("[^A-Za-z0-9._-]", "_");
+
+        return ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"" + safeFilename + "\"")
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(pdfBytes);
+    }
     @GetMapping("/rate-limit")
     public ResponseEntity<Map<String, Object>> getRateLimit(Principal principal) {
         String username = principal.getName();
