@@ -131,8 +131,11 @@ jobs:
           IMAGE_TAG: ${{ github.sha }}
         run: |
           IMAGE_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          ENVIRONMENT_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$DEPLOY_ENVIRONMENT"
           docker build --tag "$IMAGE_URI" .
+          docker tag "$IMAGE_URI" "$ENVIRONMENT_URI"
           docker push "$IMAGE_URI"
+          docker push "$ENVIRONMENT_URI"
           echo "image=$IMAGE_URI" >> "$GITHUB_OUTPUT"
 
       - name: Download current ECS task definition
