@@ -17,8 +17,8 @@ public class AiAnalysis {
     @Autowired
     public AiAnalysis(
             ChatClient.Builder chatClientBuilder,
-            @Value("${GROQ_ANALYSIS_MODEL:llama-3.1-8b-instant}") String analysisModel,
-            @Value("${GROQ_CHAT_MODEL:${OPENAI_CHAT_MODEL:llama-3.3-70b-versatile}}") String chatModel) {
+            @Value("${GROQ_ANALYSIS_MODEL:openai/gpt-oss-20b}") String analysisModel,
+            @Value("${GROQ_CHAT_MODEL:${OPENAI_CHAT_MODEL:openai/gpt-oss-20b}}") String chatModel) {
         this.chatClient = chatClientBuilder.build();
         this.analysisModel = analysisModel;
         this.chatModel = chatModel;
