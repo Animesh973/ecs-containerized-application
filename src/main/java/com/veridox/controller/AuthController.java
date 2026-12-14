@@ -60,9 +60,8 @@ public class AuthController {
     }
 
 
-    @Valid
     @PostMapping("/register")
-    public ResponseEntity<?> registerUser(@RequestBody RegisterRequest request) {
+    public ResponseEntity<?> registerUser(@RequestBody @Valid RegisterRequest request) {
             User user = new User();
             user.setUsername(request.getUsername());
             user.setEmail(request.getEmail());
@@ -84,9 +83,8 @@ public class AuthController {
         authService.resendRegistrationOtp(email);
         return ResponseEntity.ok(Map.of("message", "Verification code resent successfully."));
     }
-    @Valid
     @PostMapping("/login")
-    public ResponseEntity<?> loginUser(@RequestBody LoginRequest loginRequest) {
+    public ResponseEntity<?> loginUser(@RequestBody @Valid LoginRequest loginRequest) {
             // Validate input
             if (loginRequest.getUsername() == null || loginRequest.getUsername().trim().isEmpty()) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Username is required"));

@@ -123,6 +123,24 @@ public class AuthControllerTest {
                         .content(jsonRequest))
                 .andExpect(status().isOk()); // Now it will be 200 OK
     }
+
+    @Test
+    public void testRegister_WhenRequiredFieldsMissing_ShouldReturnBadRequest() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    public void testLogin_WhenRequiredFieldsMissing_ShouldReturnBadRequest() throws Exception {
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
     @Test
     public void testCompleteOAuthRegistration_NewUser_ReturnsHttpOnlyCookie() throws Exception {
         // 1. SETUP: Define the test data

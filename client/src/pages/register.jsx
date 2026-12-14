@@ -54,7 +54,8 @@ const Register = () => {
             setStep(2);
             setResendCooldown(30);
         } catch (err) {
-            toast.error(err.message);
+            const errorMessage = err.response?.data?.message || err.message;
+            toast.error(errorMessage);
         } finally {
             setLoading(false);
         }
