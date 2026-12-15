@@ -1,9 +1,9 @@
 name: Deploy Veridox to AWS ECS
 
 on:
-  push:
-    branches:
-      - main
+  repository_dispatch:
+    types:
+      - platform-ready
   workflow_dispatch:
     inputs:
       environment:
@@ -19,16 +19,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: veridox-${{ github.event.inputs.environment || 'dev' }}
+  group: veridox-${{ github.event.client_payload.environment || github.event.inputs.environment || 'dev' }}
   cancel-in-progress: false
 
 env:
   AWS_REGION: ap-southeast-2
-  DEPLOY_ENVIRONMENT: ${{ github.event.inputs.environment || 'dev' }}
+  DEPLOY_ENVIRONMENT: ${{ github.event.client_payload.environment || github.event.inputs.environment || 'dev' }}
 
 jobs:
   deploy:
-    environment: ${{ github.event.inputs.environment || 'dev' }}
+    environment: ${{ github.event.client_payload.environment || github.event.inputs.environment || 'dev' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -43,7 +43,7 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Load Dev deployment configuration from SSM
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'dev')
+        if: env.DEPLOY_ENVIRONMENT == 'dev'
         run: |
           set -euo pipefail
 
@@ -82,7 +82,7 @@ jobs:
           load_parameter "CONTAINER_NAME" "container-name"
 
       - name: Load Prod deployment configuration from SSM
-        if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'prod'
+        if: env.DEPLOY_ENVIRONMENT == 'prod'
         run: |
           set -euo pipefail
 
@@ -124,6 +124,17 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
+      - name: Scan application source with Trivy
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: table
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: true
+          skip-dirs: target,node_modules
+
       - name: Build and push Docker image
         id: build-image
         env:
@@ -134,9 +145,23 @@ jobs:
           ENVIRONMENT_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$DEPLOY_ENVIRONMENT"
           docker build --tag "$IMAGE_URI" .
           docker tag "$IMAGE_URI" "$ENVIRONMENT_URI"
-          docker push "$IMAGE_URI"
-          docker push "$ENVIRONMENT_URI"
           echo "image=$IMAGE_URI" >> "$GITHUB_OUTPUT"
+          echo "environment_image=$ENVIRONMENT_URI" >> "$GITHUB_OUTPUT"
+
+      - name: Scan Docker image with Trivy
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: image
+          image-ref: ${{ steps.build-image.outputs.image }}
+          format: table
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: true
+
+      - name: Push Docker image
+        run: |
+          docker push "${{ steps.build-image.outputs.image }}"
+          docker push "${{ steps.build-image.outputs.environment_image }}"
 
       - name: Download current ECS task definition
         run: |
@@ -159,7 +184,7 @@ jobs:
 
       - name: Render Dev task definition
         id: render-dev-task-definition
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'dev')
+        if: env.DEPLOY_ENVIRONMENT == 'dev'
         uses: aws-actions/amazon-ecs-render-task-definition@v1
         with:
           task-definition: task-definition.json
@@ -168,7 +193,7 @@ jobs:
 
       - name: Render Prod task definition
         id: render-prod-task-definition
-        if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'prod'
+        if: env.DEPLOY_ENVIRONMENT == 'prod'
         uses: aws-actions/amazon-ecs-render-task-definition@v1
         with:
           task-definition: task-definition.json
@@ -176,7 +201,7 @@ jobs:
           image: ${{ steps.build-image.outputs.image }}
 
       - name: Deploy Dev ECS task definition
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'dev')
+        if: env.DEPLOY_ENVIRONMENT == 'dev'
         uses: aws-actions/amazon-ecs-deploy-task-definition@v2
         with:
           task-definition: ${{ steps.render-dev-task-definition.outputs.task-definition }}
@@ -186,7 +211,7 @@ jobs:
 
 
       - name: Deploy Prod ECS task definition
-        if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'prod'
+        if: env.DEPLOY_ENVIRONMENT == 'prod'
         uses: aws-actions/amazon-ecs-deploy-task-definition@v2
         with:
           task-definition: ${{ steps.render-prod-task-definition.outputs.task-definition }}
