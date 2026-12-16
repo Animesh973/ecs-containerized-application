@@ -1,38 +1,38 @@
 package com.veridox.service;
 
+import com.veridox.model.BlacklistedToken;
+import com.veridox.repository.BlacklistedTokenRepository;
 import com.veridox.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Date;
 
 @Service
 public class TokenBlacklistService {
+
     @Autowired
     private JwtUtil jwtUtil;
-    // A synchronized set to make it thread-safe
-    private final Map<String, Date> blacklist = new ConcurrentHashMap<>();
+
+    @Autowired
+    private BlacklistedTokenRepository blacklistedTokenRepository;
 
     public void blacklistToken(String token) {
         try {
-            // We only need to blacklist it until it expires naturally
             Date expiry = jwtUtil.extractExpiration(token);
-            blacklist.put(token, expiry);
+            blacklistedTokenRepository.save(new BlacklistedToken(token, expiry));
         } catch (Exception e) {
-            // If we can't read the token, just ignore it or log it
             System.err.println("Could not blacklist invalid token: " + e.getMessage());
         }
     }
 
     public boolean isBlacklisted(String token) {
-        return blacklist.containsKey(token);
+        return blacklistedTokenRepository.existsById(token);
     }
+
     @Scheduled(fixedRate = 600000)
     public void cleanupExpiredTokens() {
-        Date now = new Date();
-        blacklist.entrySet().removeIf(entry -> entry.getValue().before(now));
-        // System.out.println("Cleaned up expired tokens from blacklist.");
+        blacklistedTokenRepository.deleteByExpiresAtBefore(new Date());
     }
 }

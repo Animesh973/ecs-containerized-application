@@ -17,7 +17,9 @@ import {
     FaCube,
     FaFileUpload,
     FaProjectDiagram,
-    FaCheckCircle
+    FaCheckCircle,
+    FaServer,
+    FaSyncAlt
 } from 'react-icons/fa';
 
 const hasActiveSession = () => Boolean(localStorage.getItem('lastActive') && getCachedUser());
@@ -59,7 +61,33 @@ const RevealSection = ({ children, className = "", delay = "" }) => {
 
 const Home = () => {
     const [isLoggedIn, setIsLoggedIn] = useState(() => hasActiveSession());
+    const [instanceInfo, setInstanceInfo] = useState(null);
+    const [isRefreshingInstance, setIsRefreshingInstance] = useState(false);
     const navigate = useNavigate();
+
+    const fetchInstanceInfo = async () => {
+        setIsRefreshingInstance(true);
+        try {
+            const response = await api.get(`/instance-info?_t=${Date.now()}`, {
+                headers: { 'Cache-Control': 'no-cache' }
+            });
+            setInstanceInfo(response.data);
+        } catch {
+            setInstanceInfo(null);
+        } finally {
+            setIsRefreshingInstance(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchInstanceInfo();
+        const intervalId = setInterval(fetchInstanceInfo, 10000);
+        window.addEventListener('focus', fetchInstanceInfo);
+        return () => {
+            clearInterval(intervalId);
+            window.removeEventListener('focus', fetchInstanceInfo);
+        };
+    }, []);
 
     useEffect(() => {
         let isMounted = true;
@@ -141,9 +169,31 @@ const Home = () => {
                 <Container>
                     <Row className="align-items-center g-4 g-lg-5">
                         <Col lg={7} className="text-center text-lg-start" style={{ zIndex: 10 }}>
-                            <Badge className="mb-3 mb-md-4 px-3 py-2 rounded-pill fw-bold glass-3d-inset text-white border-0 shadow-sm" style={{ background: 'rgba(99, 102, 241, 0.85)' }}>
-                                <FaCube className="me-2 spin-slow" /> v2.0 NEURAL ENGINE
-                            </Badge>
+                            <div className="d-flex flex-wrap align-items-center justify-content-center justify-content-lg-start gap-2 mb-3 mb-md-4">
+                                <Badge className="px-3 py-2 rounded-pill fw-bold glass-3d-inset text-white border-0 shadow-sm" style={{ background: 'rgba(99, 102, 241, 0.85)' }}>
+                                    <FaCube className="me-2 spin-slow" /> v2.0 NEURAL ENGINE
+                                </Badge>
+                                <Badge
+                                    as="button"
+                                    type="button"
+                                    onClick={fetchInstanceInfo}
+                                    title="Click to refresh serving EC2 instance"
+                                    className="px-3 py-2 rounded-pill fw-semibold glass-3d border border-success-subtle text-dark shadow-sm d-inline-flex align-items-center gap-2"
+                                    style={{ background: 'rgba(255, 255, 255, 0.85)', cursor: 'pointer' }}
+                                >
+                                    <span
+                                        className="rounded-circle bg-success d-inline-block"
+                                        style={{ width: '8px', height: '8px' }}
+                                    />
+                                    <FaServer className="text-primary" />
+                                    <span>
+                                        {instanceInfo
+                                            ? `Instance: ${instanceInfo.instanceId} (${instanceInfo.availabilityZone} • ${instanceInfo.privateIp})`
+                                            : 'Detecting serving instance...'}
+                                    </span>
+                                    <FaSyncAlt className={isRefreshingInstance ? 'spin-slow text-primary' : 'text-muted'} size={11} />
+                                </Badge>
+                            </div>
                             <h1 className="display-1 fw-bold mb-3 mb-md-4 text-dark" style={{ lineHeight: '1', fontSize: 'clamp(2.5rem, 8vw, 5rem)' }}>
                                 Master Your <br />
                                 <span className="text-dark">
@@ -376,9 +426,14 @@ const Home = () => {
             {/* --- 7. FOOTER --- */}
             <footer className="py-5 mt-auto app-page-content animate-entrance">
                 <Container className="text-center">
-                    <p className="text-muted small mb-0 fw-bold">
+                    <p className="text-muted small mb-1 fw-bold">
                         &copy; {new Date().getFullYear()} CONTRACT ANALYZER AI. BUILT FOR PRECISION.
                     </p>
+                    {instanceInfo && (
+                        <p className="text-muted small mb-0">
+                            Served by <strong>{instanceInfo.instanceId}</strong> &middot; {instanceInfo.availabilityZone} &middot; {instanceInfo.privateIp} (Container: {instanceInfo.containerHostname})
+                        </p>
+                    )}
                 </Container>
             </footer>
 

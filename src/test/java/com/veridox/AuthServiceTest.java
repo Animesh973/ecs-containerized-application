@@ -3,6 +3,7 @@ package com.veridox;
 import com.veridox.exception.AppException;
 import com.veridox.model.User;
 import com.veridox.repository.ContractRepository;
+import com.veridox.repository.PendingRegistrationRepository;
 import com.veridox.repository.UserRepository;
 import com.veridox.service.AuthService;
 import com.veridox.service.EmailService;
@@ -44,6 +45,9 @@ public class AuthServiceTest {
 
     @Mock
     private ChatMemoryRepository chatMemoryRepository;
+
+    @Mock
+    private PendingRegistrationRepository pendingRegistrationRepository;
 
     @Mock
     private JwtUtil jwtUtil;
@@ -125,6 +129,8 @@ public class AuthServiceTest {
         verify(chatMemoryRepository).deleteByConversationId("alice_333");
         verify(chatMemoryRepository, never()).deleteByConversationId("bob_222");
         verify(rateLimitingService).clearUserRateLimit("alice");
+        verify(pendingRegistrationRepository).deleteById("alice@example.com");
+        verify(pendingRegistrationRepository).deleteByUsernameIgnoreCase("alice");
         verify(userRepository).delete(user);
     }
 
@@ -142,7 +148,7 @@ public class AuthServiceTest {
                 authService.deleteUserAccount("alice", "wrong-pass"));
 
         assertEquals("Incorrect password.", exception.getMessage());
-        verifyNoInteractions(contractRepository, rateLimitingService, chatMemoryRepository);
+        verifyNoInteractions(contractRepository, rateLimitingService, chatMemoryRepository, pendingRegistrationRepository);
         verify(userRepository, never()).delete(any());
     }
 

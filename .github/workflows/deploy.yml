@@ -1,6 +1,9 @@
-name: Deploy Veridox to AWS ECS
+name: Deploy Veridox Containers to EC2 Auto Scaling Group
 
 on:
+  push:
+    branches:
+      - main
   repository_dispatch:
     types:
       - platform-ready
@@ -42,12 +45,11 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Load Dev deployment configuration from SSM
-        if: env.DEPLOY_ENVIRONMENT == 'dev'
+      - name: Load deployment configuration from SSM
         run: |
           set -euo pipefail
 
-          parameter_path="/veridox/dev/deployment"
+          parameter_path="/veridox/${DEPLOY_ENVIRONMENT}/deployment"
 
           parameters="$(
             aws ssm get-parameters-by-path \
@@ -75,125 +77,82 @@ jobs:
             echo "$environment_name=$value" >> "$GITHUB_ENV"
           }
 
-          load_parameter "ECR_REPOSITORY" "ecr-repository"
-          load_parameter "ECS_CLUSTER" "ecs-cluster"
-          load_parameter "ECS_SERVICE" "ecs-service"
-          load_parameter "ECS_TASK_DEFINITION" "ecs-task-definition"
-          load_parameter "CONTAINER_NAME" "container-name"
-
-      - name: Load Prod deployment configuration from SSM
-        if: env.DEPLOY_ENVIRONMENT == 'prod'
-        run: |
-          set -euo pipefail
-
-          parameter_path="/veridox/prod/deployment"
-
-          parameters="$(
-            aws ssm get-parameters-by-path \
-              --path "$parameter_path" \
-              --recursive \
-              --with-decryption \
-              --max-results 10 \
-              --query 'Parameters[].{Name:Name,Value:Value}' \
-              --output json
-          )"
-
-          load_parameter() {
-            local environment_name="$1"
-            local parameter_name="$2"
-            local value
-
-            value="$(
-              jq -er \
-                --arg name "$parameter_path/$parameter_name" \
-                '.[] | select(.Name == $name) | .Value' \
-                <<< "$parameters"
-            )"
-
-            echo "::add-mask::$value"
-            echo "$environment_name=$value" >> "$GITHUB_ENV"
-          }
-
-          load_parameter "ECR_REPOSITORY" "ecr-repository"
-          load_parameter "ECS_CLUSTER" "ecs-cluster"
-          load_parameter "ECS_SERVICE" "ecs-service"
-          load_parameter "ECS_TASK_DEFINITION" "ecs-task-definition"
-          load_parameter "CONTAINER_NAME" "container-name"
+          load_parameter "FRONTEND_ECR_REPOSITORY" "frontend-ecr-repository"
+          load_parameter "BACKEND_ECR_REPOSITORY" "backend-ecr-repository"
+          load_parameter "ASG_NAME" "asg-name"
 
       - name: Log in to Amazon ECR
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Build and push Docker image
-        id: build-image
+      - name: Build and push backend and frontend Docker images
+        id: build-images
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
-          IMAGE_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
-          ENVIRONMENT_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$DEPLOY_ENVIRONMENT"
-          docker build --file Dockerfile.ecs --tag "$IMAGE_URI" .
-          docker tag "$IMAGE_URI" "$ENVIRONMENT_URI"
-          echo "image=$IMAGE_URI" >> "$GITHUB_OUTPUT"
-          echo "environment_image=$ENVIRONMENT_URI" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
 
-      - name: Push Docker image
+          BACKEND_IMAGE_URI="$ECR_REGISTRY/$BACKEND_ECR_REPOSITORY:$IMAGE_TAG"
+          BACKEND_ENV_URI="$ECR_REGISTRY/$BACKEND_ECR_REPOSITORY:$DEPLOY_ENVIRONMENT"
+          FRONTEND_IMAGE_URI="$ECR_REGISTRY/$FRONTEND_ECR_REPOSITORY:$IMAGE_TAG"
+          FRONTEND_ENV_URI="$ECR_REGISTRY/$FRONTEND_ECR_REPOSITORY:$DEPLOY_ENVIRONMENT"
+
+          docker build --file Dockerfile --tag "$BACKEND_IMAGE_URI" --tag "$BACKEND_ENV_URI" .
+          docker build --file client/Dockerfile --tag "$FRONTEND_IMAGE_URI" --tag "$FRONTEND_ENV_URI" ./client
+
+          docker push "$BACKEND_IMAGE_URI"
+          docker push "$BACKEND_ENV_URI"
+          docker push "$FRONTEND_IMAGE_URI"
+          docker push "$FRONTEND_ENV_URI"
+
+          echo "backend_image=$BACKEND_IMAGE_URI" >> "$GITHUB_OUTPUT"
+          echo "frontend_image=$FRONTEND_IMAGE_URI" >> "$GITHUB_OUTPUT"
+
+      - name: Update SSM image parameters for auto-scaled instances
         run: |
-          docker push "${{ steps.build-image.outputs.image }}"
-          docker push "${{ steps.build-image.outputs.environment_image }}"
+          set -euo pipefail
 
-      - name: Download current ECS task definition
+          aws ssm put-parameter \
+            --name "/veridox/${DEPLOY_ENVIRONMENT}/deployment/backend-image" \
+            --type "String" \
+            --value "${{ steps.build-images.outputs.backend_image }}" \
+            --overwrite
+
+          aws ssm put-parameter \
+            --name "/veridox/${DEPLOY_ENVIRONMENT}/deployment/frontend-image" \
+            --type "String" \
+            --value "${{ steps.build-images.outputs.frontend_image }}" \
+            --overwrite
+
+      - name: Deploy containers to running ASG instances via SSM
         run: |
-          aws ecs describe-task-definition \
-            --task-definition "$ECS_TASK_DEFINITION" \
-            --query taskDefinition \
-            --output json > task-definition.json
+          set -euo pipefail
 
-          jq 'del(
-            .taskDefinitionArn,
-            .revision,
-            .status,
-            .requiresAttributes,
-            .compatibilities,
-            .registeredAt,
-            .registeredBy,
-            .deregisteredAt
-          )' task-definition.json > task-definition.cleaned.json
-          mv task-definition.cleaned.json task-definition.json
+          INSTANCE_IDS="$(
+            aws autoscaling describe-auto-scaling-groups \
+              --auto-scaling-group-names "$ASG_NAME" \
+              --query 'AutoScalingGroups[0].Instances[?LifecycleState==`InService`].InstanceId' \
+              --output text
+          )"
 
-      - name: Render Dev task definition
-        id: render-dev-task-definition
-        if: env.DEPLOY_ENVIRONMENT == 'dev'
-        uses: aws-actions/amazon-ecs-render-task-definition@v1
-        with:
-          task-definition: task-definition.json
-          container-name: ${{ env.CONTAINER_NAME }}
-          image: ${{ steps.build-image.outputs.image }}
+          if [ -z "$INSTANCE_IDS" ] || [ "$INSTANCE_IDS" = "None" ]; then
+            echo "No InService instances found in $ASG_NAME; starting instance refresh."
+            aws autoscaling start-instance-refresh --auto-scaling-group-name "$ASG_NAME"
+            exit 0
+          fi
 
-      - name: Render Prod task definition
-        id: render-prod-task-definition
-        if: env.DEPLOY_ENVIRONMENT == 'prod'
-        uses: aws-actions/amazon-ecs-render-task-definition@v1
-        with:
-          task-definition: task-definition.json
-          container-name: ${{ env.CONTAINER_NAME }}
-          image: ${{ steps.build-image.outputs.image }}
+          COMMAND_ID="$(
+            aws ssm send-command \
+              --document-name "AWS-RunShellScript" \
+              --instance-ids $INSTANCE_IDS \
+              --parameters 'commands=["/usr/local/bin/veridox-sync-env.sh && systemctl restart veridox-compose.service"]' \
+              --query 'Command.CommandId' \
+              --output text
+          )"
 
-      - name: Deploy Dev ECS task definition
-        if: env.DEPLOY_ENVIRONMENT == 'dev'
-        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
-        with:
-          task-definition: ${{ steps.render-dev-task-definition.outputs.task-definition }}
-          service: ${{ env.ECS_SERVICE }}
-          cluster: ${{ env.ECS_CLUSTER }}
-          wait-for-service-stability: true
-
-
-      - name: Deploy Prod ECS task definition
-        if: env.DEPLOY_ENVIRONMENT == 'prod'
-        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
-        with:
-          task-definition: ${{ steps.render-prod-task-definition.outputs.task-definition }}
-          service: ${{ env.ECS_SERVICE }}
-          cluster: ${{ env.ECS_CLUSTER }}
-          wait-for-service-stability: true
+          for instance_id in $INSTANCE_IDS; do
+            aws ssm wait command-executed \
+              --command-id "$COMMAND_ID" \
+              --instance-id "$instance_id"
+          done

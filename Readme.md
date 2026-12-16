@@ -77,11 +77,11 @@ docker compose exec frontend nslookup backend
 docker compose exec frontend wget -qO- http://backend:8081/actuator/health
 ```
 
-The Nginx frontend resolves the `backend` service through Docker DNS, so it can discover scaled or recreated backend containers. MongoDB remains a single container. The backend currently keeps pending OTP registrations, token blacklist entries, and rate-limit buckets in memory, so those features are not shared across replicas. Use this scaling setup for testing until that state is moved to shared storage.
+The Nginx frontend resolves the `backend` service through Docker DNS (`veridox` bridge network), so it can discover scaled or recreated backend containers. Pending OTP registrations, token blacklist entries, and rate-limit buckets are persisted in MongoDB so all replicas and EC2 instances share identical state.
 
-The ECS deployment uses `Dockerfile.ecs`, which packages the frontend into the Spring Boot image for the existing single-service ALB setup. Local Compose still runs frontend, backend, and MongoDB as separate containers.
+Production EC2 instances run via an Auto Scaling Group behind an ALB using [docker-compose.prod.yml](docker-compose.prod.yml) (`frontend` and `backend` images from ECR connected to shared MongoDB Atlas, with an optional `local` profile for the `mongodb` container).
 
-On ECS, secrets are read from SSM Parameter Store and uploaded PDFs are stored on EFS.
+On AWS EC2 instances, secrets are read from SSM Parameter Store and uploaded PDFs are stored on shared EFS.
 
 To stop the containers, run:
 

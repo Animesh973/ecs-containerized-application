@@ -2,8 +2,10 @@ package com.veridox.service;
 
 import com.veridox.exception.AppException;
 import com.veridox.exception.ResourceNotFound;
+import com.veridox.model.PendingRegistration;
 import com.veridox.model.User;
 import com.veridox.repository.ContractRepository;
+import com.veridox.repository.PendingRegistrationRepository;
 import com.veridox.repository.UserRepository;
 import com.veridox.util.JwtUtil;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,6 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Map;
@@ -51,9 +54,8 @@ public class AuthService {
     @Autowired
     private ChatMemoryRepository chatMemoryRepository;
 
-    // --- TEMPORARY STORAGE (RAM) ---
-    // Users stay here until they verify OTP. If server restarts, these are lost (which is fine).
-    private final Map<String, User> pendingRegistrations = new ConcurrentHashMap<>();
+    @Autowired
+    private PendingRegistrationRepository pendingRegistrationRepository;
 
     public boolean emailExists(String email) {
         return userRepository.existsByEmailIgnoreCase(normalizeEmail(email));
@@ -97,19 +99,26 @@ public class AuthService {
             throw new AppException("Error: Could not send email. Please check the address.");
         }
 
-        // 5. Save to Temporary Map (RAM) - NOT Database
-        pendingRegistrations.put(user.getEmail(), user);
+        // 5. Save to shared MongoDB pending_registrations collection (not local RAM)
+        PendingRegistration pendingRegistration = new PendingRegistration(
+                user.getEmail(),
+                user.getUsername(),
+                user.getPassword(),
+                user.getRole(),
+                otp,
+                user.getOtpExpiryTime(),
+                Instant.now()
+        );
+        pendingRegistrationRepository.save(pendingRegistration);
 
         return "Verification code sent to email";
     }
 
-    // STEP 2: Verify OTP (Move from RAM -> MongoDB)
+    // STEP 2: Verify OTP (Move from pending_registrations -> users)
     public void verifyRegistration(String email, String otp) {
         String normalizedEmail = normalizeEmail(email);
-        // 1. Look in RAM
-        User pendingUser = pendingRegistrations.get(normalizedEmail);
+        PendingRegistration pendingUser = pendingRegistrationRepository.findById(normalizedEmail).orElse(null);
         if (pendingUser == null) {
-            // If not in RAM, maybe they verified already?
             if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
                 throw new AppException("User already registered. Please Login.");
             }
@@ -118,7 +127,7 @@ public class AuthService {
 
         // 2. Validate OTP
         if (pendingUser.getOtpExpiryTime().isBefore(LocalDateTime.now())) {
-            pendingRegistrations.remove(normalizedEmail);
+            pendingRegistrationRepository.deleteById(normalizedEmail);
             throw new AppException("OTP has expired. Please register again.");
         }
 
@@ -126,20 +135,17 @@ public class AuthService {
             throw new BadCredentialsException("Invalid OTP");
         }
 
-        // 3. Success! Save to Real Database
-        pendingUser.setVerified(true);
-        pendingUser.setOtp(null);
+        // 3. Success! Save to Real Users Collection
+        userRepository.save(pendingUser.toVerifiedUser());
 
-        userRepository.save(pendingUser); // <--- SAVED TO DB NOW
-
-        // 4. Remove from RAM
-        pendingRegistrations.remove(normalizedEmail);
+        // 4. Remove pending record
+        pendingRegistrationRepository.deleteById(normalizedEmail);
     }
 
-    // STEP 3: Resend OTP (Update RAM)
+    // STEP 3: Resend OTP (Update shared pending registration)
     public void resendRegistrationOtp(String email) {
         String normalizedEmail = normalizeEmail(email);
-        User pendingUser = pendingRegistrations.get(normalizedEmail);
+        PendingRegistration pendingUser = pendingRegistrationRepository.findById(normalizedEmail).orElse(null);
 
         if (pendingUser == null) {
             if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
@@ -152,6 +158,7 @@ public class AuthService {
         String newOtp = String.valueOf(new Random().nextInt(900000) + 100000);
         pendingUser.setOtp(newOtp);
         pendingUser.setOtpExpiryTime(LocalDateTime.now().plusMinutes(1));
+        pendingUser.setCreatedAt(Instant.now());
 
         try {
             emailService.sendOtpEmail(pendingUser.getEmail(), newOtp);
@@ -159,8 +166,7 @@ public class AuthService {
             throw new AppException("Failed to resend email.");
         }
 
-        // Update RAM
-        pendingRegistrations.put(normalizedEmail, pendingUser);
+        pendingRegistrationRepository.save(pendingUser);
     }
     public void registerOAuthUser(User user) {
         if (user.getUsername() != null) user.setUsername(user.getUsername().trim());
@@ -374,9 +380,8 @@ public class AuthService {
         rateLimitingService.clearUserRateLimit(username);
 
         // 4) Remove any pending registration cache entries tied to this user/email
-        pendingRegistrations.remove(normalizeEmail(user.getEmail()));
-        pendingRegistrations.entrySet().removeIf(entry ->
-                entry.getValue() != null && username.equalsIgnoreCase(entry.getValue().getUsername()));
+        pendingRegistrationRepository.deleteById(normalizeEmail(user.getEmail()));
+        pendingRegistrationRepository.deleteByUsernameIgnoreCase(username);
 
         // 5) Finally delete user account
         userRepository.delete(user);

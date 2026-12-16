@@ -1,75 +1,110 @@
 package com.veridox.service;
 
+import com.veridox.model.RateLimitRecord;
 import com.veridox.model.User;
+import com.veridox.repository.RateLimitRecordRepository;
 import com.veridox.repository.UserRepository;
-import io.github.bucket4j.Bandwidth;
-import io.github.bucket4j.Bucket;
-import io.github.bucket4j.Refill;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import io.github.bucket4j.EstimationProbe;
-import java.util.concurrent.TimeUnit;
 
 import java.time.Duration;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.scheduling.annotation.Scheduled;
+import java.time.Instant;
 
 @Service
 public class RateLimitingService {
 
+    private static final long ADMIN_QUOTA = 10000L;
+    private static final long USER_QUOTA = 1L;
+    private static final Duration USER_REFILL_INTERVAL = Duration.ofHours(1);
+
     @Autowired
     private UserRepository userRepository;
 
-    // Cache buckets in memory (Map<Username, Bucket>)
-    private final Map<String, Bucket> cache = new ConcurrentHashMap<>();
+    @Autowired
+    private RateLimitRecordRepository rateLimitRecordRepository;
 
     public boolean tryConsume(String username) {
-        Bucket bucket = cache.computeIfAbsent(username, this::createNewBucket);
-        return bucket.tryConsume(1);
-    }
-    public long getRemainingTokens(String username) {
-        Bucket bucket = cache.computeIfAbsent(username, this::createNewBucket);
-        return bucket.getAvailableTokens();
-    }
-    public long getTimeUntilRefill(String username) {
-        Bucket bucket = cache.computeIfAbsent(username, this::createNewBucket);
-        // "Probe" the bucket: Can I consume 1 token?
-        // If yes, wait time is 0. If no, it tells us exactly how long to wait.
-        EstimationProbe probe = bucket.estimateAbilityToConsume(1);
-        long nanos = probe.getNanosToWaitForRefill();
-        return TimeUnit.NANOSECONDS.toMillis(nanos);
-    }
-    private Bucket createNewBucket(String username) {
-        User user = userRepository.findByUsername(username).orElse(null);
-
-        if (user != null && "ADMIN".equalsIgnoreCase(user.getRole())) {
-            // ADMIN: Virtually unlimited (e.g., 10,000 requests per minute)
-            return Bucket.builder()
-                    .addLimit(Bandwidth.classic(10000, Refill.greedy(10000, Duration.ofMinutes(1))))
-                    .build();
-        } else {
-            return Bucket.builder()
-                    .addLimit(Bandwidth.classic(1, Refill.intervally(1, Duration.ofHours(1))))
-                    .build();
+        if (isAdmin(username)) {
+            return true;
         }
+
+        Instant now = Instant.now();
+        RateLimitRecord record = getOrRefreshRecord(username, now);
+        if (record.getRemainingTokens() <= 0) {
+            return false;
+        }
+
+        record.setRemainingTokens(record.getRemainingTokens() - 1);
+        record.setWindowStart(now);
+        record.setUpdatedAt(now);
+        rateLimitRecordRepository.save(record);
+        return true;
     }
+
+    public long getRemainingTokens(String username) {
+        if (isAdmin(username)) {
+            return ADMIN_QUOTA;
+        }
+        return getOrRefreshRecord(username, Instant.now()).getRemainingTokens();
+    }
+
+    public long getTimeUntilRefill(String username) {
+        if (isAdmin(username)) {
+            return 0L;
+        }
+
+        Instant now = Instant.now();
+        RateLimitRecord record = getOrRefreshRecord(username, now);
+        if (record.getRemainingTokens() > 0) {
+            return 0L;
+        }
+
+        Instant nextRefill = record.getWindowStart().plus(USER_REFILL_INTERVAL);
+        return Math.max(0L, Duration.between(now, nextRefill).toMillis());
+    }
+
     @Scheduled(fixedRate = 86400000)
     public void clearRateLimitCache() {
-        cache.clear();
-        System.out.println("Rate Limit Cache cleared to free up memory.");
+        rateLimitRecordRepository.deleteAll();
     }
 
     public void clearUserRateLimit(String username) {
-        cache.remove(username);
+        rateLimitRecordRepository.deleteById(username);
     }
 
     public void refundToken(String username) {
-        Bucket bucket = cache.get(username);
-        if (bucket != null) {
-            bucket.addTokens(1);
-            System.out.println("✅ Token refunded for user: " + username);
+        if (isAdmin(username)) {
+            return;
+        }
+
+        Instant now = Instant.now();
+        RateLimitRecord record = rateLimitRecordRepository.findById(username).orElse(null);
+        if (record != null) {
+            record.setRemainingTokens(Math.min(USER_QUOTA, record.getRemainingTokens() + 1));
+            record.setUpdatedAt(now);
+            rateLimitRecordRepository.save(record);
         }
     }
 
+    private boolean isAdmin(String username) {
+        User user = userRepository.findByUsername(username).orElse(null);
+        return user != null && "ADMIN".equalsIgnoreCase(user.getRole());
+    }
+
+    private RateLimitRecord getOrRefreshRecord(String username, Instant now) {
+        RateLimitRecord record = rateLimitRecordRepository.findById(username).orElse(null);
+        if (record == null) {
+            return rateLimitRecordRepository.save(new RateLimitRecord(username, USER_QUOTA, now, now));
+        }
+
+        if (record.getWindowStart() == null || !now.isBefore(record.getWindowStart().plus(USER_REFILL_INTERVAL))) {
+            record.setRemainingTokens(USER_QUOTA);
+            record.setWindowStart(now);
+            record.setUpdatedAt(now);
+            return rateLimitRecordRepository.save(record);
+        }
+
+        return record;
+    }
 }
