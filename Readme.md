@@ -49,6 +49,22 @@ Make sure you have the following installed on your machine:
 * **Java 17**
 * **Node.js (v20+)**
 * **Maven**
+* **Docker Compose** (for the three-container setup)
+
+### Run with Docker Compose
+From the project root, start the frontend, backend, and MongoDB containers:
+
+```bash
+docker compose up --build
+```
+
+Open `http://localhost:8081`. The frontend container serves the React app and proxies API and Google OAuth requests to the backend. MongoDB data is stored in the `mongodb_data` Docker volume.
+
+To stop the containers, run:
+
+```bash
+docker compose down
+```
 
 ### 1. Environment Variables Setup
 Create an `application.properties` (or `application.yml`) file in `src/main/resources/` with the following configurations:
