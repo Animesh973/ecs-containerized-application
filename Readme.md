@@ -52,15 +52,36 @@ Make sure you have the following installed on your machine:
 * **Docker Compose** (for the three-container setup)
 
 ### Run with Docker Compose
+Copy `.env.example` to `.env`, then set the credentials and API keys you want to use. In PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
 From the project root, start the frontend, backend, and MongoDB containers:
 
 ```bash
 docker compose up --build
 ```
 
-Open `http://localhost:8081`. The frontend container serves the React app and proxies API and Google OAuth requests to the backend. MongoDB data is stored in the `mongodb_data` Docker volume.
+Open `http://localhost:8081`. The services share a Compose bridge network: the frontend proxies API and Google OAuth requests to `backend:8081`, and the backend connects to `mongodb:27017`. Set `MONGODB_URI` in `.env` to use MongoDB Atlas instead of the local MongoDB container.
+
+MongoDB data persists in the `mongodb_data` volume, and uploaded PDFs persist in `pdf_data`, mounted at `PDF_STORAGE_PATH`. `docker compose down` keeps both volumes; `docker compose down -v` deletes them.
+
+To run and verify three backend replicas locally:
+
+```bash
+docker compose up --build --scale backend=3 -d
+docker compose ps backend
+docker compose exec frontend nslookup backend
+docker compose exec frontend wget -qO- http://backend:8081/actuator/health
+```
+
+The Nginx frontend resolves the `backend` service through Docker DNS, so it can discover scaled or recreated backend containers. MongoDB remains a single container. The backend currently keeps pending OTP registrations, token blacklist entries, and rate-limit buckets in memory, so those features are not shared across replicas. Use this scaling setup for testing until that state is moved to shared storage.
 
 The ECS deployment uses `Dockerfile.ecs`, which packages the frontend into the Spring Boot image for the existing single-service ALB setup. Local Compose still runs frontend, backend, and MongoDB as separate containers.
+
+On ECS, secrets are read from SSM Parameter Store and uploaded PDFs are stored on EFS.
 
 To stop the containers, run:
 
