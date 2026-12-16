@@ -29,7 +29,7 @@ env:
 jobs:
   deploy:
     environment: ${{ github.event.client_payload.environment || github.event.inputs.environment || 'dev' }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, terraform, docker]
 
     steps:
       - name: Check out repository
