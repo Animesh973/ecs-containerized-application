@@ -132,7 +132,7 @@ jobs:
         run: |
           IMAGE_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
           ENVIRONMENT_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$DEPLOY_ENVIRONMENT"
-          docker build --tag "$IMAGE_URI" .
+          docker build --file Dockerfile.ecs --tag "$IMAGE_URI" .
           docker tag "$IMAGE_URI" "$ENVIRONMENT_URI"
           echo "image=$IMAGE_URI" >> "$GITHUB_OUTPUT"
           echo "environment_image=$ENVIRONMENT_URI" >> "$GITHUB_OUTPUT"

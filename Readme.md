@@ -60,6 +60,8 @@ docker compose up --build
 
 Open `http://localhost:8081`. The frontend container serves the React app and proxies API and Google OAuth requests to the backend. MongoDB data is stored in the `mongodb_data` Docker volume.
 
+The ECS deployment uses `Dockerfile.ecs`, which packages the frontend into the Spring Boot image for the existing single-service ALB setup. Local Compose still runs frontend, backend, and MongoDB as separate containers.
+
 To stop the containers, run:
 
 ```bash
