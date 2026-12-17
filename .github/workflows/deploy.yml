@@ -152,7 +152,49 @@ jobs:
           )"
 
           for instance_id in $INSTANCE_IDS; do
-            aws ssm wait command-executed \
-              --command-id "$COMMAND_ID" \
-              --instance-id "$instance_id"
+            start_time=$SECONDS
+
+            while true; do
+              status="$(
+                aws ssm list-command-invocations \
+                  --command-id "$COMMAND_ID" \
+                  --details \
+                  --query "CommandInvocations[?InstanceId=='$instance_id'].Status | [0]" \
+                  --output text
+              )"
+
+              case "$status" in
+                Success)
+                  echo "SSM command succeeded on $instance_id."
+                  break
+                  ;;
+                Failed|Cancelled|TimedOut|Undeliverable|Terminated|DeliveryTimedOut|ExecutionTimedOut|Incomplete|NoInstances)
+                  echo "SSM command ended with status $status on $instance_id."
+                  aws ssm get-command-invocation \
+                    --command-id "$COMMAND_ID" \
+                    --instance-id "$instance_id" \
+                    --query '{Status:Status,StatusDetails:StatusDetails,StandardOutputContent:StandardOutputContent,StandardErrorContent:StandardErrorContent}' \
+                    --output json
+                  exit 1
+                  ;;
+                None|Pending|InProgress|Delayed|Cancelling)
+                  ;;
+                *)
+                  echo "Unexpected SSM command status '$status' on $instance_id."
+                  exit 1
+                  ;;
+              esac
+
+              if (( SECONDS - start_time >= 900 )); then
+                echo "Timed out waiting for SSM command on $instance_id after 900 seconds."
+                aws ssm get-command-invocation \
+                  --command-id "$COMMAND_ID" \
+                  --instance-id "$instance_id" \
+                  --query '{Status:Status,StatusDetails:StatusDetails,StandardOutputContent:StandardOutputContent,StandardErrorContent:StandardErrorContent}' \
+                  --output json
+                exit 1
+              fi
+
+              sleep 10
+            done
           done
