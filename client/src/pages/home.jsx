@@ -179,7 +179,7 @@ const Home = () => {
                                     onClick={fetchInstanceInfo}
                                     title="Click to refresh serving EC2 instance"
                                     className="px-3 py-2 rounded-pill fw-semibold glass-3d border border-success-subtle text-dark shadow-sm d-inline-flex align-items-center gap-2"
-                                    style={{ background: 'rgba(255, 255, 255, 0.85)', cursor: 'pointer' }}
+                                    style={{ background: 'rgb(255, 255, 255)', cursor: 'pointer' }}
                                 >
                                     <span
                                         className="rounded-circle bg-success d-inline-block"
