@@ -78,7 +78,7 @@ const Login = () => {
             setStep(2);
             setTimer(60);
             setCanResend(false);
-            toast.success("OTP sent to your mobile number!");
+            toast.success("Sign-in email accepted. Check your inbox and spam folder.");
         } catch (err) {
            const errorMessage = err.response?.data?.message || err.response?.data?.error;
            if (err.response && err.response.status === 404) {
@@ -101,7 +101,7 @@ const Login = () => {
         setLoading(true);
         try {
             await api.post('/auth/login', { username, password });
-            toast.success("New OTP sent successfully!");
+            toast.success("New sign-in email accepted. Check your inbox and spam folder.");
             setTimer(60);
             setCanResend(false);
             setOtp('');
@@ -212,7 +212,7 @@ const Login = () => {
                         ) : (
                             <Form onSubmit={handleVerify}>
                                 <div className="glass-3d-inset p-2 text-center mb-3 border-0 text-success fw-bold smallest rounded-3" style={{ background: 'rgba(16, 185, 129, 0.1)' }}>
-                                    <FaCheckCircle className="me-1" /> Secure code dispatched.
+                                    <FaCheckCircle className="me-1" /> Check your inbox and spam folder for the sign-in code.
                                 </div>
                                 <Form.Group className="mb-3">
                                     <Form.Control

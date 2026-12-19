@@ -51,7 +51,7 @@ const ForgotPassword = () => {
         setLoading(true);
         try {
             await api.post('/auth/forgot-password/send-otp', { email });
-            toast.success("OTP sent to your registered mobile number.");
+            toast.success("Password reset email accepted. Check your inbox and spam folder.");
             setStep(2);
             setTimer(60);
             setCanResend(false);
@@ -123,7 +123,7 @@ const ForgotPassword = () => {
                             </h3>
                             <p className="text-muted small mb-0">
                                 {step === 1 && "Access recovery for your vault"}
-                                {step === 2 && `Secure code sent by SMS to your registered mobile number`}
+                                {step === 2 && `Check your inbox and spam folder for the password reset code.`}
                                 {step === 3 && "Forge a new secure password"}
                             </p>
                         </div>

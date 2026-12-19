@@ -11,8 +11,6 @@ import org.junit.jupiter.api.Test;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class RegisterRequestTest {
 
@@ -31,7 +29,6 @@ public class RegisterRequestTest {
         request.setUsername("testuser");
         request.setPassword("password123");
         request.setEmail("TestUser@gmail.com"); // Notice the Capital 'T'
-        request.setMobileNumber("+61412345678");
 
         // 2. Validate
         Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
@@ -52,7 +49,6 @@ public class RegisterRequestTest {
         request.setUsername("testuser");
         request.setPassword("password123");
         request.setEmail("user@yahoo.com");
-        request.setMobileNumber("+61412345678");
 
         // 2. Validate
         Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
@@ -64,19 +60,5 @@ public class RegisterRequestTest {
 
         // 4. Assert
         assertTrue(violations.isEmpty(), "Non-Gmail emails should be allowed! Fix your DTO.");
-    }
-
-    @Test
-    public void testMobileNumberMustUseInternationalFormat() {
-        RegisterRequest request = new RegisterRequest();
-        request.setUsername("testuser");
-        request.setPassword("password123");
-        request.setEmail("user@example.com");
-        request.setMobileNumber("0412345678");
-
-        Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
-
-        assertFalse(violations.isEmpty());
-        assertEquals("mobileNumber", violations.iterator().next().getPropertyPath().toString());
     }
 }

@@ -7,7 +7,7 @@ import com.veridox.repository.ContractRepository;
 import com.veridox.repository.PendingRegistrationRepository;
 import com.veridox.repository.UserRepository;
 import com.veridox.service.AuthService;
-import com.veridox.service.SmsService;
+import com.veridox.service.EmailService;
 import com.veridox.service.RateLimitingService;
 import com.veridox.util.JwtUtil;
 import org.springframework.ai.chat.memory.ChatMemoryRepository;
@@ -37,7 +37,7 @@ public class AuthServiceTest {
     private PasswordEncoder passwordEncoder;
 
     @Mock
-    private SmsService smsService;
+    private EmailService emailService;
 
     @Mock
     private ContractRepository contractRepository;
@@ -113,10 +113,9 @@ public class AuthServiceTest {
     }
 
     @Test
-    public void testInitiatePasswordResetSendsOtpBySms() {
+    public void testInitiatePasswordResetSendsOtpByEmail() {
         User user = new User();
         user.setEmail("alice@example.com");
-        user.setMobileNumber("+61412345678");
 
         when(userRepository.findByEmailIgnoreCase("alice@example.com")).thenReturn(Optional.of(user));
 
@@ -124,7 +123,7 @@ public class AuthServiceTest {
 
         assertNotNull(user.getOtp());
         verify(userRepository).save(user);
-        verify(smsService).sendResetPasswordSms(eq("+61412345678"), anyString());
+        verify(emailService).sendResetPasswordEmail(eq("alice@example.com"), anyString());
     }
 
     @Test
@@ -170,7 +169,7 @@ public class AuthServiceTest {
     }
 
     @Test
-    public void testRegisterUserSendsSmsAndPersistsMobileNumber() {
+    public void testRegisterUserSendsEmailAndPersistsPendingRegistration() {
         User user = new User();
         user.setUsername("alice");
         user.setEmail("alice@example.com");
@@ -183,11 +182,13 @@ public class AuthServiceTest {
 
         String result = authService.registerUser(user);
 
-        assertEquals("Verification code sent by SMS", result);
-        verify(smsService).sendOtpSms(eq("+61412345678"), anyString());
+        assertEquals("Verification email accepted by Brevo", result);
+        verify(emailService).sendOtpEmail(eq("alice@example.com"), anyString());
         ArgumentCaptor<PendingRegistration> pendingCaptor = ArgumentCaptor.forClass(PendingRegistration.class);
         verify(pendingRegistrationRepository).save(pendingCaptor.capture());
+        assertEquals("alice@example.com", pendingCaptor.getValue().getEmail());
         assertEquals("+61412345678", pendingCaptor.getValue().getMobileNumber());
+        assertEquals("alice", pendingCaptor.getValue().toVerifiedUser().getUsername());
         assertEquals("+61412345678", pendingCaptor.getValue().toVerifiedUser().getMobileNumber());
     }
 
@@ -196,7 +197,6 @@ public class AuthServiceTest {
         User user = new User();
         user.setUsername("alice");
         user.setEmail("alice@example.com");
-        user.setMobileNumber("+61412345678");
         user.setPassword("$2a$10$encodedHash");
         user.setVerified(true);
 
@@ -205,11 +205,11 @@ public class AuthServiceTest {
 
         String result = authService.loginUser(new User(null, "ALICE@EXAMPLE.COM", null, "plain-pass", null, null, null, false));
 
-        assertEquals("OTP sent by SMS", result);
+        assertEquals("OTP email accepted by Brevo", result);
         assertNotNull(user.getOtp());
         assertNotNull(user.getOtpExpiryTime());
         verify(userRepository).save(user);
-        verify(smsService).sendOtpSms(eq("+61412345678"), anyString());
+        verify(emailService).sendOtpEmail(eq("alice@example.com"), anyString());
     }
 
     @Test
@@ -217,7 +217,6 @@ public class AuthServiceTest {
         User user = new User();
         user.setUsername("legacy");
         user.setEmail("legacy@example.com");
-        user.setMobileNumber("+61412345678");
         user.setPassword("plain-pass");
         user.setVerified(true);
 
@@ -227,10 +226,10 @@ public class AuthServiceTest {
 
         String result = authService.loginUser(new User(null, "legacy", null, "plain-pass", null, null, null, false));
 
-        assertEquals("OTP sent by SMS", result);
+        assertEquals("OTP email accepted by Brevo", result);
         assertEquals("$2a$10$newHash", user.getPassword());
         verify(userRepository, times(2)).save(user);
-        verify(smsService).sendOtpSms(eq("+61412345678"), anyString());
+        verify(emailService).sendOtpEmail(eq("legacy@example.com"), anyString());
     }
 
     @Test
@@ -238,7 +237,6 @@ public class AuthServiceTest {
         User user = new User();
         user.setUsername("olduser");
         user.setEmail("olduser@example.com");
-        user.setMobileNumber("+61412345678");
         user.setPassword("$2a$10$encodedHash");
         user.setVerified(false);
 
@@ -247,12 +245,12 @@ public class AuthServiceTest {
 
         String result = authService.loginUser(new User(null, "olduser", null, "plain-pass", null, null, null, false));
 
-        assertEquals("OTP sent by SMS", result);
+        assertEquals("OTP email accepted by Brevo", result);
         assertTrue(user.isVerified());
         assertNotNull(user.getOtp());
         assertNotNull(user.getOtpExpiryTime());
         verify(userRepository, times(2)).save(user);
-        verify(smsService).sendOtpSms(eq("+61412345678"), anyString());
+        verify(emailService).sendOtpEmail(eq("olduser@example.com"), anyString());
     }
 
     @Test
@@ -260,7 +258,6 @@ public class AuthServiceTest {
         User user = new User();
         user.setUsername("spaceuser");
         user.setEmail("spaceuser@example.com");
-        user.setMobileNumber("+61412345678");
         user.setPassword("$2a$10$encodedHash");
         user.setVerified(true);
 
@@ -270,13 +267,13 @@ public class AuthServiceTest {
 
         String result = authService.loginUser(new User(null, "spaceuser", null, "plain-pass ", null, null, null, false));
 
-        assertEquals("OTP sent by SMS", result);
+        assertEquals("OTP email accepted by Brevo", result);
         verify(userRepository).save(user);
-        verify(smsService).sendOtpSms(eq("+61412345678"), anyString());
+        verify(emailService).sendOtpEmail(eq("spaceuser@example.com"), anyString());
     }
 
     @Test
-    public void testLoginUserWithoutMobileNumberRequiresBackfill() {
+    public void testLoginUserSendsEmailEvenWithoutPhoneNumber() {
         User user = new User();
         user.setUsername("legacy");
         user.setEmail("legacy@example.com");
@@ -286,11 +283,9 @@ public class AuthServiceTest {
         when(userRepository.findByUsernameIgnoreCase("legacy")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("plain-pass", "$2a$10$encodedHash")).thenReturn(true);
 
-        AppException exception = assertThrows(AppException.class, () ->
+        assertEquals("OTP email accepted by Brevo",
                 authService.loginUser(new User(null, "legacy", null, "plain-pass", null, null, null, false)));
-
-        assertEquals("A valid mobile number in international E.164 format is required.", exception.getMessage());
-        verifyNoInteractions(smsService);
+        verify(emailService).sendOtpEmail(eq("legacy@example.com"), anyString());
     }
 
     @Test

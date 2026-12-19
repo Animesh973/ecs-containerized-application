@@ -53,7 +53,7 @@ public class AuthControllerTest {
         loginRequest.setPassword("password123");
 
         // Mock the service response
-        when(authService.loginUser(any())).thenReturn("OTP sent by SMS");
+        when(authService.loginUser(any())).thenReturn("OTP email accepted by Brevo");
 
         // 2. ACTION & ASSERT: Perform POST request
         mockMvc.perform(post("/api/auth/login")
@@ -110,7 +110,6 @@ public class AuthControllerTest {
             {
                 "username": "DebugUser",
                 "email": "DebugUser@gmail.com",
-                "mobileNumber": "+61412345678",
                 "password": "pass"
             }
         """;
@@ -168,7 +167,6 @@ public class AuthControllerTest {
                 "tempToken": "dummy-temp-token",
                 "email": "newuser@example.com",
                 "username": "newuser",
-                "mobileNumber": "+61412345678",
                 "password": "securepassword123"
             }
         """;

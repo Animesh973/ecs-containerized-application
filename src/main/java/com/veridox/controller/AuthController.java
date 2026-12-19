@@ -82,7 +82,7 @@ public class AuthController {
     public ResponseEntity<?> resendRegistrationOtp(@RequestBody Map<String, String> request) {
         String email = request.get("email");
         authService.resendRegistrationOtp(email);
-        return ResponseEntity.ok(Map.of("message", "Verification code resent successfully."));
+        return ResponseEntity.ok(Map.of("message", "Verification email request accepted by Brevo."));
     }
     @PostMapping("/login")
     public ResponseEntity<?> loginUser(@RequestBody @Valid LoginRequest loginRequest) {
@@ -100,7 +100,7 @@ public class AuthController {
             String message = authService.loginUser(user);
             Map<String, String> response = new HashMap<>();
             response.put("message", message);
-            response.put("status", "OTP_Sent Successfully");
+            response.put("status", "EMAIL_REQUEST_ACCEPTED");
             return ResponseEntity.ok(response);
     }
     @PostMapping("/login/verify")
@@ -147,7 +147,7 @@ public class AuthController {
     public ResponseEntity<?> forgotPassword(@RequestBody Map<String, String> request) {
         String email = request.get("email");
         authService.initiatePasswordReset(email);
-        return ResponseEntity.ok(Map.of("message", "Reset Password Successfully"));
+        return ResponseEntity.ok(Map.of("message", "Password reset email request accepted by Brevo."));
     }
     @PostMapping("/forgot-password/verify-otp")
     public ResponseEntity<?> verifyForgotOtp(@RequestBody Map<String, String> request) {

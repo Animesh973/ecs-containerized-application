@@ -96,8 +96,10 @@ Create an `application.properties` (or `application.yml`) file in `src/main/reso
 # MongoDB Database
 spring.data.mongodb.uri=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/<database>?retryWrites=true&w=majority
 
-# Amazon SNS SMS
-app.sms.region=ap-southeast-2
+# Brevo transactional email
+brevo.api.key=${BREVO_API_KEY}
+app.email.sender=${EMAIL_SENDER}
+app.email.sender.name=${EMAIL_SENDER_NAME:Veridox}
 
 # Google OAuth2
 spring.security.oauth2.client.registration.google.client-id=your-google-client-id
@@ -128,7 +130,9 @@ npm run dev
 ```
 The React development server will start on port 5173.
 
-Registration, login, and password-reset OTPs are sent as transactional SMS through Amazon SNS. Phone numbers must use E.164 format (for example, `+61412345678`). The application uses the AWS SDK default credential chain; EC2 instances use their instance profile with `sns:Publish` permission. Before deployment, configure SMS for `ap-southeast-2`, request SMS production access if the account is in the SNS SMS sandbox, and backfill each existing user's verified number in `users.mobileNumber` in MongoDB. Existing accounts without a valid mobile number cannot receive OTPs.
+Registration, login, and password-reset codes are sent as transactional email through Brevo. Set `BREVO_API_KEY` and `EMAIL_SENDER` in the local `.env` file or as `/veridox/<environment>/application/BREVO_API_KEY` (SecureString) and `/veridox/<environment>/application/EMAIL_SENDER` SSM parameters; `EMAIL_SENDER_NAME` is optional. The sender address must be verified in Brevo.
+
+The application logs Brevo's returned message ID when Brevo accepts a request. Acceptance means the message was queued by Brevo; it does not prove delivery to the recipient's inbox. If a recipient does not receive a message, find its message ID in the backend logs and inspect the corresponding event in Brevo's transactional email logs. Check for bounced, blocked, or spam events and suppression-list entries; verify the sender/domain in Brevo and authenticate the sending domain with its SPF and DKIM DNS records (and a properly aligned DMARC policy). Recipients should also check spam or quarantine folders.
 
 🔒 Security Architecture
 This application implements enterprise-grade security for handling sensitive legal documents:
