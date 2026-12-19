@@ -8,6 +8,7 @@ import {
     FaUserCheck,
     FaUser,
     FaEnvelope,
+    FaPhone,
     FaLock,
     FaEye,
     FaEyeSlash,
@@ -21,6 +22,7 @@ const CompleteRegistration = () => {
     const navigate = useNavigate();
 
     const [email, setEmail] = useState('');
+    const [mobileNumber, setMobileNumber] = useState('');
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [tempToken, setTempToken] = useState('');
@@ -60,6 +62,7 @@ const CompleteRegistration = () => {
         try {
             await api.post('/auth/oauth-complete', {
                 email,
+                mobileNumber,
                 username,
                 password,
                 tempToken
@@ -119,6 +122,25 @@ const CompleteRegistration = () => {
                                     />
                                     <InputGroup.Text className="bg-transparent border-0 pe-3 text-success"><FaCheckCircle /></InputGroup.Text>
                                 </InputGroup>
+                            </Form.Group>
+
+                            <Form.Group className="mb-3">
+                                <Form.Label className="fw-bold text-secondary small text-uppercase ls-1 mb-1 ms-2">Mobile Number</Form.Label>
+                                <InputGroup className="glass-3d-inset rounded-4 overflow-hidden border-0">
+                                    <InputGroup.Text className="bg-transparent border-0 ps-3"><FaPhone className="text-primary" /></InputGroup.Text>
+                                    <Form.Control
+                                        type="tel"
+                                        placeholder="+61412345678"
+                                        value={mobileNumber}
+                                        onChange={(e) => setMobileNumber(e.target.value)}
+                                        pattern="[+][1-9][0-9]{7,14}"
+                                        title="Enter a mobile number in international E.164 format, e.g. +61412345678."
+                                        required
+                                        autoComplete="tel"
+                                        className="bg-transparent border-0 py-2 shadow-none text-dark"
+                                    />
+                                </InputGroup>
+                                <Form.Text className="text-muted ms-2">Use international format. Security codes are sent by SMS; carrier charges may apply.</Form.Text>
                             </Form.Group>
 
                             <Form.Group className="mb-3">

@@ -51,12 +51,12 @@ const ForgotPassword = () => {
         setLoading(true);
         try {
             await api.post('/auth/forgot-password/send-otp', { email });
-            toast.success("OTP sent to your email.");
+            toast.success("OTP sent to your registered mobile number.");
             setStep(2);
             setTimer(60);
             setCanResend(false);
         } catch (error) {
-            toast.error(error.response?.data?.message || "Failed to send OTP. Check email.");
+            toast.error(error.response?.data?.message || "Failed to send OTP. Check your account details.");
         } finally {
             setLoading(false);
         }
@@ -123,7 +123,7 @@ const ForgotPassword = () => {
                             </h3>
                             <p className="text-muted small mb-0">
                                 {step === 1 && "Access recovery for your vault"}
-                                {step === 2 && `Secure code sent to email`}
+                                {step === 2 && `Secure code sent by SMS to your registered mobile number`}
                                 {step === 3 && "Forge a new secure password"}
                             </p>
                         </div>

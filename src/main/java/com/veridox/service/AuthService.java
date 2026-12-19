@@ -26,9 +26,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 @Service
 public class AuthService {
+
+    private static final Pattern E164_PHONE_NUMBER = Pattern.compile("^\\+[1-9]\\d{7,14}$");
 
     @Autowired
     private UserRepository userRepository;
@@ -40,7 +43,7 @@ public class AuthService {
     private JwtUtil jwtUtil;
 
     @Autowired
-    private EmailService emailService;
+    private SmsService smsService;
 
     @Autowired
     private TokenBlacklistService tokenBlacklistService;
@@ -70,6 +73,7 @@ public class AuthService {
     public String registerUser(User user) {
         if (user.getUsername() != null) user.setUsername(user.getUsername().trim());
         if (user.getEmail() != null) user.setEmail(normalizeEmail(user.getEmail()));
+        user.setMobileNumber(requireMobileNumber(user));
         if (user.getPassword() != null) user.setPassword(passwordEncoder.encode(user.getPassword().trim()));
         // 1. Check DB for existing users (Real MongoDB check)
         if (userRepository.existsByEmailIgnoreCase(user.getEmail())) {
@@ -91,18 +95,18 @@ public class AuthService {
         user.setOtp(otp);
         user.setOtpExpiryTime(LocalDateTime.now().plusMinutes(1));
 
-        // 4. Send Email FIRST
-        // If this fails (e.g. fake email), code crashes here and nothing is saved anywhere.
+        // 4. Send SMS FIRST so failed delivery does not create a pending registration.
         try {
-            emailService.sendOtpEmail(user.getEmail(), otp);
-        } catch (Exception e) {
-            throw new AppException("Error: Could not send email. Please check the address.");
+            smsService.sendOtpSms(user.getMobileNumber(), otp);
+        } catch (RuntimeException e) {
+            throw new AppException("Could not send verification SMS. Please check the mobile number.");
         }
 
         // 5. Save to shared MongoDB pending_registrations collection (not local RAM)
         PendingRegistration pendingRegistration = new PendingRegistration(
                 user.getEmail(),
                 user.getUsername(),
+                user.getMobileNumber(),
                 user.getPassword(),
                 user.getRole(),
                 otp,
@@ -111,7 +115,7 @@ public class AuthService {
         );
         pendingRegistrationRepository.save(pendingRegistration);
 
-        return "Verification code sent to email";
+        return "Verification code sent by SMS";
     }
 
     // STEP 2: Verify OTP (Move from pending_registrations -> users)
@@ -161,9 +165,9 @@ public class AuthService {
         pendingUser.setCreatedAt(Instant.now());
 
         try {
-            emailService.sendOtpEmail(pendingUser.getEmail(), newOtp);
-        } catch (Exception e) {
-            throw new AppException("Failed to resend email.");
+            smsService.sendOtpSms(pendingUser.getMobileNumber(), newOtp);
+        } catch (RuntimeException e) {
+            throw new AppException("Failed to resend verification SMS.");
         }
 
         pendingRegistrationRepository.save(pendingUser);
@@ -171,6 +175,7 @@ public class AuthService {
     public void registerOAuthUser(User user) {
         if (user.getUsername() != null) user.setUsername(user.getUsername().trim());
         if (user.getEmail() != null) user.setEmail(normalizeEmail(user.getEmail()));
+        user.setMobileNumber(requireMobileNumber(user));
 
         if (userRepository.existsByEmailIgnoreCase(user.getEmail())) {
             throw new AppException("Error: Email is already in use!");
@@ -194,6 +199,14 @@ public class AuthService {
 
     private String normalizeEmail(String value) {
         return normalizeCredential(value).toLowerCase(Locale.ROOT);
+    }
+
+    private String requireMobileNumber(User user) {
+        String mobileNumber = normalizeCredential(user.getMobileNumber());
+        if (!E164_PHONE_NUMBER.matcher(mobileNumber).matches()) {
+            throw new AppException("A valid mobile number in international E.164 format is required.");
+        }
+        return mobileNumber;
     }
 
     private Optional<User> findUserByLoginIdentifierOptional(String loginIdentifier) {
@@ -266,14 +279,15 @@ public class AuthService {
         User user = findUserByLoginIdentifier(loginRequest.getUsername());
         verifyPasswordOrUpgradeLegacyHash(user, loginRequest.getPassword());
         ensurePersistedUserVerified(user);
+        String mobileNumber = requireMobileNumber(user);
 
         String otp = String.valueOf(new Random().nextInt(900000) + 100000);
         user.setOtp(otp);
         user.setOtpExpiryTime(LocalDateTime.now().plusMinutes(1));
         userRepository.save(user);
 
-        emailService.sendOtpEmail(user.getEmail(), otp);
-        return "OTP sent to email";
+        smsService.sendOtpSms(mobileNumber, otp);
+        return "OTP sent by SMS";
     }
 
     public Map<String, String> verifyLoginOtp(String username, String otp) {
@@ -324,11 +338,12 @@ public class AuthService {
 
     public void initiatePasswordReset(String email) {
         User user = getUserByEmail(email);
+        String mobileNumber = requireMobileNumber(user);
         String otp = String.valueOf(new Random().nextInt(900000) + 100000);
         user.setOtp(otp);
         user.setOtpExpiryTime(LocalDateTime.now().plusMinutes(1));
         userRepository.save(user);
-        emailService.sendResetPasswordEmail(user.getEmail(), otp);
+        smsService.sendResetPasswordSms(mobileNumber, otp);
     }
 
     public void verifyOtp(String email, String otp) {

@@ -2,17 +2,19 @@ package com.veridox;
 
 import com.veridox.exception.AppException;
 import com.veridox.model.User;
+import com.veridox.model.PendingRegistration;
 import com.veridox.repository.ContractRepository;
 import com.veridox.repository.PendingRegistrationRepository;
 import com.veridox.repository.UserRepository;
 import com.veridox.service.AuthService;
-import com.veridox.service.EmailService;
+import com.veridox.service.SmsService;
 import com.veridox.service.RateLimitingService;
 import com.veridox.util.JwtUtil;
 import org.springframework.ai.chat.memory.ChatMemoryRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -35,7 +37,7 @@ public class AuthServiceTest {
     private PasswordEncoder passwordEncoder;
 
     @Mock
-    private EmailService emailService;
+    private SmsService smsService;
 
     @Mock
     private ContractRepository contractRepository;
@@ -111,6 +113,21 @@ public class AuthServiceTest {
     }
 
     @Test
+    public void testInitiatePasswordResetSendsOtpBySms() {
+        User user = new User();
+        user.setEmail("alice@example.com");
+        user.setMobileNumber("+61412345678");
+
+        when(userRepository.findByEmailIgnoreCase("alice@example.com")).thenReturn(Optional.of(user));
+
+        authService.initiatePasswordReset("alice@example.com");
+
+        assertNotNull(user.getOtp());
+        verify(userRepository).save(user);
+        verify(smsService).sendResetPasswordSms(eq("+61412345678"), anyString());
+    }
+
+    @Test
     public void testDeleteUserAccount_CascadeDataCleanup_Success() {
         User user = new User();
         user.setUsername("alice");
@@ -153,10 +170,33 @@ public class AuthServiceTest {
     }
 
     @Test
+    public void testRegisterUserSendsSmsAndPersistsMobileNumber() {
+        User user = new User();
+        user.setUsername("alice");
+        user.setEmail("alice@example.com");
+        user.setMobileNumber("+61412345678");
+        user.setPassword("plain-pass");
+
+        when(userRepository.existsByEmailIgnoreCase("alice@example.com")).thenReturn(false);
+        when(userRepository.existsByUsernameIgnoreCase("alice")).thenReturn(false);
+        when(passwordEncoder.encode("plain-pass")).thenReturn("encoded-pass");
+
+        String result = authService.registerUser(user);
+
+        assertEquals("Verification code sent by SMS", result);
+        verify(smsService).sendOtpSms(eq("+61412345678"), anyString());
+        ArgumentCaptor<PendingRegistration> pendingCaptor = ArgumentCaptor.forClass(PendingRegistration.class);
+        verify(pendingRegistrationRepository).save(pendingCaptor.capture());
+        assertEquals("+61412345678", pendingCaptor.getValue().getMobileNumber());
+        assertEquals("+61412345678", pendingCaptor.getValue().toVerifiedUser().getMobileNumber());
+    }
+
+    @Test
     public void testLoginUser_AllowsEmailIdentifier() {
         User user = new User();
         user.setUsername("alice");
         user.setEmail("alice@example.com");
+        user.setMobileNumber("+61412345678");
         user.setPassword("$2a$10$encodedHash");
         user.setVerified(true);
 
@@ -165,11 +205,11 @@ public class AuthServiceTest {
 
         String result = authService.loginUser(new User(null, "ALICE@EXAMPLE.COM", null, "plain-pass", null, null, null, false));
 
-        assertEquals("OTP sent to email", result);
+        assertEquals("OTP sent by SMS", result);
         assertNotNull(user.getOtp());
         assertNotNull(user.getOtpExpiryTime());
         verify(userRepository).save(user);
-        verify(emailService).sendOtpEmail(eq("alice@example.com"), anyString());
+        verify(smsService).sendOtpSms(eq("+61412345678"), anyString());
     }
 
     @Test
@@ -177,6 +217,7 @@ public class AuthServiceTest {
         User user = new User();
         user.setUsername("legacy");
         user.setEmail("legacy@example.com");
+        user.setMobileNumber("+61412345678");
         user.setPassword("plain-pass");
         user.setVerified(true);
 
@@ -186,10 +227,10 @@ public class AuthServiceTest {
 
         String result = authService.loginUser(new User(null, "legacy", null, "plain-pass", null, null, null, false));
 
-        assertEquals("OTP sent to email", result);
+        assertEquals("OTP sent by SMS", result);
         assertEquals("$2a$10$newHash", user.getPassword());
         verify(userRepository, times(2)).save(user);
-        verify(emailService).sendOtpEmail(eq("legacy@example.com"), anyString());
+        verify(smsService).sendOtpSms(eq("+61412345678"), anyString());
     }
 
     @Test
@@ -197,6 +238,7 @@ public class AuthServiceTest {
         User user = new User();
         user.setUsername("olduser");
         user.setEmail("olduser@example.com");
+        user.setMobileNumber("+61412345678");
         user.setPassword("$2a$10$encodedHash");
         user.setVerified(false);
 
@@ -205,12 +247,12 @@ public class AuthServiceTest {
 
         String result = authService.loginUser(new User(null, "olduser", null, "plain-pass", null, null, null, false));
 
-        assertEquals("OTP sent to email", result);
+        assertEquals("OTP sent by SMS", result);
         assertTrue(user.isVerified());
         assertNotNull(user.getOtp());
         assertNotNull(user.getOtpExpiryTime());
         verify(userRepository, times(2)).save(user);
-        verify(emailService).sendOtpEmail(eq("olduser@example.com"), anyString());
+        verify(smsService).sendOtpSms(eq("+61412345678"), anyString());
     }
 
     @Test
@@ -218,6 +260,7 @@ public class AuthServiceTest {
         User user = new User();
         user.setUsername("spaceuser");
         user.setEmail("spaceuser@example.com");
+        user.setMobileNumber("+61412345678");
         user.setPassword("$2a$10$encodedHash");
         user.setVerified(true);
 
@@ -227,9 +270,27 @@ public class AuthServiceTest {
 
         String result = authService.loginUser(new User(null, "spaceuser", null, "plain-pass ", null, null, null, false));
 
-        assertEquals("OTP sent to email", result);
+        assertEquals("OTP sent by SMS", result);
         verify(userRepository).save(user);
-        verify(emailService).sendOtpEmail(eq("spaceuser@example.com"), anyString());
+        verify(smsService).sendOtpSms(eq("+61412345678"), anyString());
+    }
+
+    @Test
+    public void testLoginUserWithoutMobileNumberRequiresBackfill() {
+        User user = new User();
+        user.setUsername("legacy");
+        user.setEmail("legacy@example.com");
+        user.setPassword("$2a$10$encodedHash");
+        user.setVerified(true);
+
+        when(userRepository.findByUsernameIgnoreCase("legacy")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("plain-pass", "$2a$10$encodedHash")).thenReturn(true);
+
+        AppException exception = assertThrows(AppException.class, () ->
+                authService.loginUser(new User(null, "legacy", null, "plain-pass", null, null, null, false)));
+
+        assertEquals("A valid mobile number in international E.164 format is required.", exception.getMessage());
+        verifyNoInteractions(smsService);
     }
 
     @Test

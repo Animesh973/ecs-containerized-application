@@ -7,6 +7,7 @@ import {
     FaUserPlus,
     FaUser,
     FaEnvelope,
+    FaPhone,
     FaLock,
     FaArrowLeft,
     FaGoogle,
@@ -20,6 +21,7 @@ const Register = () => {
     // Form State
     const [username, setUsername] = useState('');
     const [email, setEmail] = useState('');
+    const [mobileNumber, setMobileNumber] = useState('');
     const [password, setPassword] = useState('');
     const [otp, setOtp] = useState('');
 
@@ -49,8 +51,8 @@ const Register = () => {
         e.preventDefault();
         setLoading(true);
         try {
-            await api.post('/auth/register', { username, email, password });
-            toast.success("Verification Code sent to email!");
+            await api.post('/auth/register', { username, email, mobileNumber, password });
+            toast.success("Verification code sent by SMS!");
             setStep(2);
             setResendCooldown(30);
         } catch (err) {
@@ -125,7 +127,7 @@ const Register = () => {
                             </div>
                             <h3 className="fw-bold text-dark mb-1">{step === 1 ? "Neural Identity" : "Verify Node"}</h3>
                             {step === 2 ? (
-                                <p className="text-muted smallest">Token sent to <span className="text-primary fw-bold">{email}</span></p>
+                                <p className="text-muted smallest">Code sent to <span className="text-primary fw-bold">{mobileNumber}</span></p>
                             ) : (
                                 <p className="text-muted smallest">Establish secure legal presence</p>
                             )}
@@ -162,6 +164,25 @@ const Register = () => {
                                             className="bg-transparent border-0 py-2 shadow-none text-dark small"
                                         />
                                     </InputGroup>
+                                </Form.Group>
+
+                                <Form.Group className="mb-2">
+                                    <Form.Label className="fw-bold text-secondary smallest text-uppercase ls-1 mb-1 ms-1">Mobile Number</Form.Label>
+                                    <InputGroup className="glass-3d-inset rounded-3 overflow-hidden border-0 bg-white">
+                                        <InputGroup.Text className="bg-transparent border-0 ps-3 py-2"><FaPhone size={14} className="text-primary" /></InputGroup.Text>
+                                        <Form.Control
+                                            type="tel"
+                                            placeholder="+61412345678"
+                                            value={mobileNumber}
+                                            onChange={(e) => setMobileNumber(e.target.value)}
+                                            pattern="[+][1-9][0-9]{7,14}"
+                                            title="Enter a mobile number in international E.164 format, e.g. +61412345678."
+                                            required
+                                            autoComplete="tel"
+                                            className="bg-transparent border-0 py-2 shadow-none text-dark small"
+                                        />
+                                    </InputGroup>
+                                    <Form.Text className="text-muted ms-1">Use international format (e.g. +61412345678). Verification and security codes are sent by SMS; carrier charges may apply.</Form.Text>
                                 </Form.Group>
 
                                 <Form.Group className="mb-3">
@@ -202,7 +223,7 @@ const Register = () => {
                         {step === 2 && (
                             <Form onSubmit={handleVerify}>
                                 <div className="glass-3d-inset p-2 text-center mb-3 border-0 text-success fw-bold smallest rounded-3" style={{ background: 'rgba(16, 185, 129, 0.1)' }}>
-                                    <FaCheckCircle className="me-1" /> Transmission successful.
+                                    <FaCheckCircle className="me-1" /> SMS sent. Carrier charges may apply.
                                 </div>
                                 <Form.Group className="mb-3">
                                     <Form.Control

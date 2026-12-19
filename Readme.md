@@ -96,13 +96,8 @@ Create an `application.properties` (or `application.yml`) file in `src/main/reso
 # MongoDB Database
 spring.data.mongodb.uri=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/<database>?retryWrites=true&w=majority
 
-# Email Settings (For OTP)
-spring.mail.host=smtp.gmail.com
-spring.mail.port=587
-spring.mail.username=your-email@gmail.com
-spring.mail.password=your-app-password
-spring.mail.properties.mail.smtp.auth=true
-spring.mail.properties.mail.smtp.starttls.enable=true
+# Amazon SNS SMS
+app.sms.region=ap-southeast-2
 
 # Google OAuth2
 spring.security.oauth2.client.registration.google.client-id=your-google-client-id
@@ -132,6 +127,8 @@ npm install
 npm run dev
 ```
 The React development server will start on port 5173.
+
+Registration, login, and password-reset OTPs are sent as transactional SMS through Amazon SNS. Phone numbers must use E.164 format (for example, `+61412345678`). The application uses the AWS SDK default credential chain; EC2 instances use their instance profile with `sns:Publish` permission. Before deployment, configure SMS for `ap-southeast-2`, request SMS production access if the account is in the SNS SMS sandbox, and backfill each existing user's verified number in `users.mobileNumber` in MongoDB. Existing accounts without a valid mobile number cannot receive OTPs.
 
 🔒 Security Architecture
 This application implements enterprise-grade security for handling sensitive legal documents:

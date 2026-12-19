@@ -65,6 +65,7 @@ public class AuthController {
             User user = new User();
             user.setUsername(request.getUsername());
             user.setEmail(request.getEmail());
+            user.setMobileNumber(request.getMobileNumber());
             user.setPassword(request.getPassword());
             user.setRole(request.getRole()); // Service handles default "USER" if null
             String result = authService.registerUser(user);
@@ -165,7 +166,7 @@ public class AuthController {
     }
     @PostMapping("/oauth-complete")
     public ResponseEntity<?> completeOAuthRegistration(
-            @RequestBody com.veridox.dto.OAuth2CompleteRequest request,
+            @RequestBody @Valid com.veridox.dto.OAuth2CompleteRequest request,
             HttpServletRequest httpServletRequest) {
         // 1. Verify the temp token matches the email (Security Check)
         if (!jwtUtil.validateToken(request.getTempToken(), request.getEmail())) {
@@ -192,6 +193,7 @@ public class AuthController {
         User user = new User();
         user.setUsername(request.getUsername());
         user.setEmail(request.getEmail());
+        user.setMobileNumber(request.getMobileNumber());
         user.setPassword(finalPassword);
         user.setRole("USER");
 

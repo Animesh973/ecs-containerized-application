@@ -11,6 +11,7 @@ public class PendingRegistration {
     @Id
     private String email;
     private String username;
+    private String mobileNumber;
     private String password;
     private String role;
     private String otp;
@@ -19,10 +20,11 @@ public class PendingRegistration {
 
     public PendingRegistration() {}
 
-    public PendingRegistration(String email, String username, String password, String role, String otp,
+    public PendingRegistration(String email, String username, String mobileNumber, String password, String role, String otp,
                                LocalDateTime otpExpiryTime, Instant createdAt) {
         this.email = email;
         this.username = username;
+        this.mobileNumber = mobileNumber;
         this.password = password;
         this.role = role;
         this.otp = otp;
@@ -34,6 +36,7 @@ public class PendingRegistration {
         User user = new User();
         user.setUsername(username);
         user.setEmail(email);
+        user.setMobileNumber(mobileNumber);
         user.setPassword(password);
         user.setRole(role);
         user.setVerified(true);
@@ -54,6 +57,14 @@ public class PendingRegistration {
 
     public void setUsername(String username) {
         this.username = username;
+    }
+
+    public String getMobileNumber() {
+        return mobileNumber;
+    }
+
+    public void setMobileNumber(String mobileNumber) {
+        this.mobileNumber = mobileNumber;
     }
 
     public String getPassword() {

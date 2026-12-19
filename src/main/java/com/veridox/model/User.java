@@ -11,6 +11,7 @@ public class User {
     private String id; //Evry username is uniquely define
     private String username;
     private String email;
+    private String mobileNumber;
     private String password; //encrypt
     private String role; // Who are you -> User or admin
 
@@ -53,6 +54,14 @@ public class User {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public String getMobileNumber() {
+        return mobileNumber;
+    }
+
+    public void setMobileNumber(String mobileNumber) {
+        this.mobileNumber = mobileNumber;
     }
 
     public String getPassword() {

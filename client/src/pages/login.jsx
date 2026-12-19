@@ -78,7 +78,7 @@ const Login = () => {
             setStep(2);
             setTimer(60);
             setCanResend(false);
-            toast.success("OTP sent to your email!");
+            toast.success("OTP sent to your mobile number!");
         } catch (err) {
            const errorMessage = err.response?.data?.message || err.response?.data?.error;
            if (err.response && err.response.status === 404) {
